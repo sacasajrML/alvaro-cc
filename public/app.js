@@ -1017,15 +1017,34 @@ function showTip(obj, x, y) {
   tip.hidden = false;
 }
 
+// Dedos activos: con uno se gira, con dos se hace zoom (pellizco)
+const pointers = new Map();
+let pinch = null;
+const pinchDist = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
 canvas.addEventListener('pointerdown', (e) => {
-  dragging = true; moved = 0;
-  last = { x: e.clientX, y: e.clientY };
-  canvas.setPointerCapture(e.pointerId);
-  canvas.classList.add('dragging');
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ya no está activo */ }
+  if (pointers.size === 1) {
+    dragging = true; moved = 0;
+    last = { x: e.clientX, y: e.clientY };
+    canvas.classList.add('dragging');
+  } else if (pointers.size === 2) {
+    dragging = false; moved = 999; vel.x = vel.y = 0; // un pellizco nunca cuenta como toque
+    pinch = { d0: pinchDist(), sys: sysZoom, base: baseZ };
+  }
 });
 canvas.addEventListener('pointermove', (e) => {
   mouse.x = (e.clientX / innerWidth) * 2 - 1;
   mouse.y = (e.clientY / innerHeight) * 2 - 1;
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) {
+    const f = pinch.d0 / pinchDist(); // dedos más separados = cámara más cerca
+    if (mode === 'system') sysZoom = Math.min(1.6, Math.max(0.55, pinch.sys * f));
+    else baseZ = Math.min(18, Math.max(7, pinch.base * f));
+    tip.hidden = true;
+    $('hint').classList.add('gone');
+    return;
+  }
   if (dragging) {
     const dx = e.clientX - last.x, dy = e.clientY - last.y;
     moved += Math.abs(dx) + Math.abs(dy);
@@ -1045,17 +1064,24 @@ canvas.addEventListener('pointermove', (e) => {
   canvas.classList.toggle('pointing', !!hovered);
   if (hovered) showTip(hovered, e.clientX, e.clientY); else tip.hidden = true;
 });
-canvas.addEventListener('pointerup', (e) => {
+function endPointer(e, tap) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size > 0) return;
   dragging = false;
   canvas.classList.remove('dragging');
-  if (moved < 6) {
+  if (tap && moved < 6) {
     const obj = pick(e.clientX, e.clientY);
     if (obj && obj.userData.kind === 'planet') { tip.hidden = true; enterPlanet(obj.userData.planet); }
     else if (obj && obj.userData.kind === 'artist') selectArtist(obj.userData.name === selected ? null : obj.userData.name);
     else if (obj) showTip(obj, e.clientX, e.clientY);
     else if (selected) selectArtist(null);
   }
-});
+}
+canvas.addEventListener('pointerup', (e) => endPointer(e, true));
+// Si el navegador le quita el gesto (scroll, llamada, etc.) no se debe quedar "agarrado"
+canvas.addEventListener('pointercancel', (e) => endPointer(e, false));
+canvas.addEventListener('lostpointercapture', (e) => { if (pointers.has(e.pointerId)) endPointer(e, false); });
 canvas.addEventListener('pointerleave', () => { tip.hidden = true; hovered = null; });
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -1072,6 +1098,7 @@ const camLook = new THREE.Vector3();
 const want = new THREE.Vector3();
 const wantLook = new THREE.Vector3();
 const planetPos = new THREE.Vector3();
+const _pp = new THREE.Vector3();
 
 function setMode(next) {
   mode = next;
@@ -1158,6 +1185,12 @@ function frame() {
   camera.position.lerp(want, k);
   camLook.lerp(wantLook, MOTION ? 0.1 : 1);
   camera.lookAt(camLook);
+
+  // El otro planeta se oculta si la cámara pasa cerca de él (si no, tapa la pantalla)
+  [['spotify', orbitPivot, root], ['hevy', hevyPivot, hevyRoot]].forEach(([key, pivot, node]) => {
+    node.getWorldPosition(_pp);
+    pivot.visible = !(mode === 'planet' && key !== active && camera.position.distanceTo(_pp) < 38);
+  });
 
   moons.forEach((m) => {
     m.spin.rotation.y += dt * m.speed * MOTION;

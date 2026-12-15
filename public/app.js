@@ -24,11 +24,20 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 2000);
-camera.position.set(0, 1.4, 12);
+camera.position.set(0, 26, 60);
 
-const root = new THREE.Group(); // lo que rota al arrastrar
+/* Sistema: la estrella (Alvaro) en el centro; cada planeta orbita alrededor. */
+const system = new THREE.Group();
+system.rotation.x = 0.08;
+scene.add(system);
+const ORBIT_R = 20;
+const orbitPivot = new THREE.Group();
+orbitPivot.rotation.y = 2.3;
+system.add(orbitPivot);
+const root = new THREE.Group(); // el planeta Spotify con sus lunas y barras
+root.position.x = ORBIT_R;
 root.rotation.z = 0.18;
-scene.add(root);
+orbitPivot.add(root);
 
 /* ───────────── Fondo: estrellas y nebulosas ───────────── */
 function makeStars(count, radius, size) {
@@ -184,6 +193,7 @@ const planet = new THREE.Mesh(
   new THREE.SphereGeometry(2, 96, 64),
   new THREE.MeshStandardMaterial({ map: planetTexture(), roughness: 0.88, metalness: 0, emissive: 0x2a0f55, emissiveIntensity: 0.45 }),
 );
+planet.userData = { kind: 'planet' };
 root.add(planet);
 
 const atmosphere = new THREE.Mesh(
@@ -197,13 +207,92 @@ const atmosphere = new THREE.Mesh(
 );
 root.add(atmosphere);
 
-scene.add(new THREE.AmbientLight(0x6d3fd1, 0.55));
-const sun = new THREE.DirectionalLight(0xffe3ff, 2.4);
-sun.position.set(-7, 4, 6);
-scene.add(sun);
-const rim = new THREE.PointLight(0x7c5cff, 90, 40, 2);
-rim.position.set(6, -2, -6);
-scene.add(rim);
+scene.add(new THREE.AmbientLight(0x6d3fd1, 0.6));
+const sunLight = new THREE.PointLight(0xffe6c7, 3.2, 0, 0); // la estrella ilumina todo el sistema
+system.add(sunLight);
+
+/* ───────────── La estrella ───────────── */
+function sunTexture() {
+  const W = 512, H = 256;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#ffd98a';
+  x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 900; i++) {
+    const px = Math.random() * W, py = Math.random() * H, r = 4 + Math.random() * 22;
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    const hot = Math.random() < 0.5;
+    g.addColorStop(0, hot ? 'rgba(255,250,225,0.55)' : 'rgba(255,120,80,0.35)');
+    g.addColorStop(1, 'rgba(255,170,90,0)');
+    x.fillStyle = g;
+    x.fillRect(px - r, py - r, r * 2, r * 2);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const star = new THREE.Mesh(new THREE.SphereGeometry(3.2, 64, 48), new THREE.MeshBasicMaterial({ map: sunTexture() }));
+system.add(star);
+const coronas = [
+  ['rgba(255,244,214,1)', 'rgba(255,200,120,0)', 13, 0.95],
+  ['rgba(255,140,190,0.75)', 'rgba(232,121,249,0)', 24, 0.7],
+  ['rgba(168,85,247,0.6)', 'rgba(168,85,247,0)', 46, 0.55],
+].map(([a, b, size, o]) => {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(a, b), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: o }));
+  sp.scale.set(size, size, 1);
+  sp.userData.base = size;
+  system.add(sp);
+  return sp;
+});
+
+/* Etiquetas de texto en el espacio */
+function label(text, color, scale) {
+  const cv = document.createElement('canvas');
+  const x = cv.getContext('2d');
+  const font = '600 44px ui-monospace, Menlo, Consolas, monospace';
+  x.font = font;
+  const spaced = text.split('').join('\u2009');
+  cv.width = Math.ceil(x.measureText(spaced).width) + 40;
+  cv.height = 72;
+  x.font = font;
+  x.fillStyle = color;
+  x.shadowColor = color;
+  x.shadowBlur = 14;
+  x.textBaseline = 'middle';
+  x.fillText(spaced, 20, 36);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  sp.scale.set((cv.width / cv.height) * scale, scale, 1);
+  return sp;
+}
+const sunLabel = label('ALVARO', '#ffe2a8', 1.6);
+sunLabel.position.set(0, -5.4, 0);
+system.add(sunLabel);
+const planetLabel = label('SPOTIFY', '#1ed760', 1.4);
+planetLabel.position.set(0, 3.6, 0);
+root.add(planetLabel);
+
+/* Órbitas: la de Spotify y dos vacías para los próximos planetas */
+function ring(radius, color, opacity, dashed) {
+  const pts = [];
+  for (let k = 0; k <= 256; k++) {
+    const t = (k / 256) * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(t) * radius, 0, Math.sin(t) * radius));
+  }
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  const m = dashed
+    ? new THREE.LineDashedMaterial({ color, transparent: true, opacity, dashSize: 0.8, gapSize: 0.9 })
+    : new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+  const line = new THREE.Line(g, m);
+  if (dashed) line.computeLineDistances();
+  system.add(line);
+  return line;
+}
+ring(ORBIT_R, 0x1ed760, 0.35, false);
+ring(31, 0xa855f7, 0.28, true);
+ring(41, 0xa855f7, 0.2, true);
 
 /* ───────────── Datos → objetos 3D ───────────── */
 const interactive = []; // mallas con las que se puede interactuar
@@ -333,6 +422,7 @@ function renderFocus() {
 
 function selectArtist(name) {
   selected = name;
+  if (name && mode === 'system') setMode('planet');
   moons.forEach((m) => { m.mesh.userData.target = m.name === name ? 1.5 : 1; });
   if (name && tab !== 'artists') setTab('artists'); else renderRank();
   renderFocus();
@@ -371,14 +461,16 @@ function pick(clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects(interactive, false)[0];
+  const hit = raycaster.intersectObjects(mode === 'system' ? [planet] : interactive, false)[0];
   return hit ? hit.object : null;
 }
 
 function showTip(obj, x, y) {
   tip.replaceChildren();
   const u = obj.userData;
-  if (u.kind === 'artist') {
+  if (u.kind === 'planet') {
+    tip.append(el('b', null, 'Planeta Spotify'), el('span', null, data ? `${data.minutes} min esta semana · toca para entrar` : 'toca para entrar'));
+  } else if (u.kind === 'artist') {
     tip.append(el('b', null, u.name), el('span', null, `${plural(u.plays, 'reproducción', 'reproducciones')} esta semana`));
   } else {
     tip.append(el('b', null, u.label), el('span', null, `${u.minutes} min`));
@@ -401,8 +493,9 @@ canvas.addEventListener('pointermove', (e) => {
     const dx = e.clientX - last.x, dy = e.clientY - last.y;
     moved += Math.abs(dx) + Math.abs(dy);
     vel.x = dx * 0.005; vel.y = dy * 0.003;
-    root.rotation.y += vel.x;
-    root.rotation.x = Math.max(-0.7, Math.min(0.7, root.rotation.x + vel.y));
+    const target = mode === 'system' ? system : root;
+    target.rotation.y += vel.x;
+    target.rotation.x = Math.max(mode === 'system' ? -0.25 : -0.7, Math.min(mode === 'system' ? 0.6 : 0.7, target.rotation.x + vel.y));
     last = { x: e.clientX, y: e.clientY };
     tip.hidden = true;
     $('hint').classList.add('gone');
@@ -417,7 +510,8 @@ canvas.addEventListener('pointerup', (e) => {
   canvas.classList.remove('dragging');
   if (moved < 6) {
     const obj = pick(e.clientX, e.clientY);
-    if (obj && obj.userData.kind === 'artist') selectArtist(obj.userData.name === selected ? null : obj.userData.name);
+    if (obj && obj.userData.kind === 'planet') { tip.hidden = true; setMode('planet'); }
+    else if (obj && obj.userData.kind === 'artist') selectArtist(obj.userData.name === selected ? null : obj.userData.name);
     else if (obj) showTip(obj, e.clientX, e.clientY);
     else if (selected) selectArtist(null);
   }
@@ -425,18 +519,44 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointerleave', () => { tip.hidden = true; hovered = null; });
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
-  camera.position.z = Math.min(18, Math.max(7, camera.position.z + e.deltaY * 0.01));
-  baseZ = camera.position.z;
+  if (mode === 'system') sysZoom = Math.min(1.6, Math.max(0.55, sysZoom + e.deltaY * 0.0008));
+  else baseZ = Math.min(18, Math.max(7, baseZ + e.deltaY * 0.01));
 }, { passive: false });
 
 /* ───────────── Tamaño y bucle ───────────── */
 let baseZ = 12;
+let sysDist = 62;
+let sysZoom = 1;
+let mode = 'system';
+const camLook = new THREE.Vector3();
+const want = new THREE.Vector3();
+const wantLook = new THREE.Vector3();
+const planetPos = new THREE.Vector3();
+
+function setMode(next) {
+  mode = next;
+  vel.x = vel.y = 0;
+  document.querySelectorAll('.mod[data-mode]').forEach((b) => {
+    const on = b.dataset.mode === next;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+  $('brand-sub').textContent = next === 'system' ? 'SISTEMA ALVARO' : 'PLANETA 01 — SPOTIFY';
+  const hint = $('hint');
+  hint.classList.remove('gone');
+  hint.textContent = next === 'system' ? 'Toca el planeta Spotify para entrar' : 'Arrastra para girar · toca una luna o una barra';
+  if (next === 'system' && selected) selectArtist(null);
+}
+document.querySelectorAll('.mod[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && mode === 'planet') setMode('system'); });
+setMode('system');
+
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   baseZ = camera.aspect < 0.8 ? 17 : camera.aspect < 1.2 ? 14.5 : 12;
-  camera.position.z = baseZ;
+  sysDist = camera.aspect < 0.8 ? 96 : camera.aspect < 1.2 ? 80 : 62;
   camera.updateProjectionMatrix();
   starsFar.material.uniforms.uSize.value = 2.4 * renderer.getPixelRatio();
   starsNear.material.uniforms.uSize.value = 4.2 * renderer.getPixelRatio();
@@ -455,6 +575,12 @@ function frame() {
   elapsed += dt;
   const t = elapsed;
 
+  orbitPivot.rotation.y += dt * 0.035 * MOTION; // Spotify da la vuelta a la estrella
+  star.rotation.y += dt * 0.05 * MOTION;
+  coronas.forEach((c, i) => { const k = 1 + Math.sin(t * (0.8 + i * 0.3)) * 0.04 * MOTION; c.scale.set(c.userData.base * k, c.userData.base * k, 1); });
+  planetLabel.material.opacity += ((mode === 'system' ? 1 : 0) - planetLabel.material.opacity) * 0.08;
+  planetLabel.visible = planetLabel.material.opacity > 0.03;
+  sunLabel.material.opacity += ((mode === 'system' ? 1 : 0.25) - sunLabel.material.opacity) * 0.08;
   planet.rotation.y += dt * 0.07 * MOTION;
   atmosphere.rotation.y = planet.rotation.y;
   starsFar.rotation.y += dt * 0.004 * MOTION;
@@ -464,13 +590,23 @@ function frame() {
   nebulas.forEach((n, i) => { n.material.opacity += Math.sin(t * 0.2 + i) * 0.0004 * MOTION; });
 
   if (!dragging) {
-    root.rotation.y += vel.x; // inercia
+    (mode === 'system' ? system : root).rotation.y += vel.x; // inercia
     vel.x *= 0.94; vel.y *= 0.9;
     root.rotation.y += dt * 0.025 * MOTION;
-    camera.position.x += (mouse.x * 0.7 * MOTION - camera.position.x) * 0.04;
-    camera.position.y += (1.4 - mouse.y * 0.5 * MOTION - camera.position.y) * 0.04;
   }
-  camera.lookAt(0, 0, 0);
+  root.getWorldPosition(planetPos);
+  if (mode === 'system') {
+    const d = sysDist * sysZoom;
+    want.set(mouse.x * 2 * MOTION, d * 0.42 - mouse.y * 2 * MOTION, d);
+    wantLook.set(0, 0, 0);
+  } else {
+    want.set(planetPos.x + mouse.x * 0.7 * MOTION, planetPos.y + 1.4 - mouse.y * 0.5 * MOTION, planetPos.z + baseZ);
+    wantLook.copy(planetPos);
+  }
+  const k = MOTION ? 0.06 : 1;
+  camera.position.lerp(want, k);
+  camLook.lerp(wantLook, MOTION ? 0.1 : 1);
+  camera.lookAt(camLook);
 
   moons.forEach((m) => {
     m.spin.rotation.y += dt * m.speed * MOTION;

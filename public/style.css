@@ -84,6 +84,8 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
 .mod i { width: 7px; height: 7px; border-radius: 50%; background: rgba(168, 85, 247, .4); }
 .mod.active { color: var(--text); border-color: var(--green); }
 .mod.active i { background: var(--green); box-shadow: 0 0 10px var(--green); }
+.mod.sun.active { border-color: #ffd27a; }
+.mod.sun.active i { background: #ffd27a; box-shadow: 0 0 10px #ffb347; }
 .mod:disabled { cursor: not-allowed; opacity: .55; }
 .hint { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); pointer-events: none; transition: opacity .6s; white-space: nowrap; }
 .hint.gone { opacity: 0; }

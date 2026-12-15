@@ -6,17 +6,17 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#07030f">
   <title>Alvaro · Life Metrics</title>
-  <meta name="claude:search" content="Dashboard personal de métricas con tema espacial morado: un planeta 3D de Spotify con lunas por artista y barras por día. Se arrastra para girar y se tocan las lunas para ver rankings. Paneles con minutos escuchados, top canciones, artistas y semanas pasadas, estilo HUD de ciencia ficción.">
+  <meta name="claude:search" content="Dashboard personal de métricas con tema espacial morado: un sistema solar 3D con una estrella central y un planeta de Spotify en órbita con lunas por artista y barras por día. Se arrastra para girar y se tocan las lunas para ver rankings. Paneles con minutos escuchados, top canciones, artistas y semanas pasadas, estilo HUD de ciencia ficción.">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <div id="stage"><canvas id="c" aria-label="Planeta de Spotify en 3D"></canvas></div>
+  <div id="stage"><canvas id="c" aria-label="Sistema solar 3D: la estrella Alvaro con el planeta Spotify en órbita"></canvas></div>
 
   <main class="hud">
     <header class="brand">
       <div class="brand-mark">ALVARO<span>·</span>LIFE METRICS</div>
-      <div class="brand-sub">SECTOR 01 — SPOTIFY</div>
+      <div class="brand-sub" id="brand-sub">SISTEMA ALVARO</div>
     </header>
 
     <section class="panel left" aria-label="Resumen de la semana">
@@ -43,10 +43,11 @@
     </section>
 
     <nav class="modules" aria-label="Módulos">
-      <button class="mod active" aria-current="true"><i></i>Spotify</button>
+      <button class="mod sun" data-mode="system"><i></i>Sistema</button>
+      <button class="mod" data-mode="planet"><i></i>Spotify</button>
       <button class="mod" disabled title="Próximamente"><i></i>+ Nuevo planeta</button>
     </nav>
-    <div class="hint" id="hint">Arrastra para girar · toca una luna o una barra</div>
+    <div class="hint" id="hint">Toca el planeta Spotify para entrar</div>
     <footer class="credit">Datos de <a href="https://open.spotify.com" target="_blank" rel="noopener">Spotify</a> · <span id="source">—</span></footer>
   </main>
 

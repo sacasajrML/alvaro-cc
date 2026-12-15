@@ -399,19 +399,21 @@ function hologramMaterial(tint) {
         uv.x += burst * (r1(floor(uv.y * 32.0) + floor(uTime * 20.0)) - 0.5) * 0.07;
         vec3 tex = texture2D(uTex, uv).rgb;
         float lum = dot(tex, vec3(0.299, 0.587, 0.114));
-        vec3 col = mix(uTint * (0.2 + lum * 1.5), tex * 1.3, 0.6);
-        float scan = 0.62 + 0.38 * sin(uv.y * 260.0 - uTime * 7.0);
-        float band = 0.85 + 0.35 * smoothstep(0.0, 0.04, abs(fract(uv.y * 1.2 - uTime * 0.35) - 0.5) - 0.46);
+        float lc = smoothstep(0.08, 0.9, lum);                       // más contraste
+        vec3 photo = clamp((tex - 0.5) * 1.35 + 0.5, 0.0, 1.0) * 1.1;  // foto con contraste
+        vec3 col = mix(photo, uTint * (0.15 + lc * 1.4), 0.28);       // la foto manda, con tinte de holograma
+        float scan = 0.78 + 0.22 * sin(uv.y * 260.0 - uTime * 7.0);
+        float band = 1.0 + 0.4 * smoothstep(0.0, 0.04, abs(fract(uv.y * 1.2 - uTime * 0.35) - 0.5) - 0.46);
         float d = length(vUv - 0.5);
-        float mask = smoothstep(0.47, 0.36, d);
+        float mask = smoothstep(0.47, 0.40, d);
         float ring = smoothstep(0.43, 0.47, d) * smoothstep(0.5, 0.47, d);
-        float flick = 0.86 + 0.14 * sin(uTime * 23.0) * sin(uTime * 7.3);
-        float a = (mask * 0.9 * scan * band + ring) * flick * uOpacity;
-        vec3 c = (col * mask * scan * band + uTint * ring * 1.4) * flick * uOpacity;
+        float flick = 0.92 + 0.08 * sin(uTime * 23.0) * sin(uTime * 7.3);
+        vec3 c = col * scan * band + uTint * ring * 1.6;
+        float a = clamp(mask * 0.92 + ring, 0.0, 1.0) * flick * uOpacity;
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide,
   });
 }
 
@@ -947,7 +949,7 @@ function frame() {
     m.mat.uniforms.uSun.value.set(0, 0, 0).applyMatrix4(system.matrixWorld);
     // Holograma: solo dentro del planeta y solo si cargó la foto
     const focus = selected === m.name || hovered === m.mesh;
-    const want = mode === 'planet' && m.hasPhoto ? (focus ? 1 : 0.45) : 0;
+    const want = mode === 'planet' && m.hasPhoto ? (focus ? 1 : 0.75) : 0;
     m.show += (want - m.show) * 0.1;
     m.holo.visible = m.show > 0.02;
     if (m.holo.visible) {

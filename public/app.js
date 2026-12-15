@@ -397,19 +397,23 @@ function hologramMaterial(tint) {
         vec2 uv = vUv;
         float burst = step(0.93, r1(floor(uTime * 6.0)));
         uv.x += burst * (r1(floor(uv.y * 32.0) + floor(uTime * 20.0)) - 0.5) * 0.07;
-        vec3 tex = texture2D(uTex, uv).rgb;
-        float lum = dot(tex, vec3(0.299, 0.587, 0.114));
-        float lc = smoothstep(0.08, 0.9, lum);                       // más contraste
-        vec3 photo = clamp((tex - 0.5) * 1.35 + 0.5, 0.0, 1.0) * 1.1;  // foto con contraste
-        vec3 col = mix(photo, uTint * (0.15 + lc * 1.4), 0.28);       // la foto manda, con tinte de holograma
-        float scan = 0.78 + 0.22 * sin(uv.y * 260.0 - uTime * 7.0);
-        float band = 1.0 + 0.4 * smoothstep(0.0, 0.04, abs(fract(uv.y * 1.2 - uTime * 0.35) - 0.5) - 0.46);
+        // Trabajar en sRGB (como se ve la foto), subir contraste y volver a lineal
+        vec3 sr = pow(texture2D(uTex, uv).rgb, vec3(1.0 / 2.2));
+        float lum = dot(sr, vec3(0.299, 0.587, 0.114));
+        sr = clamp((sr - 0.45) * 1.55 + 0.52, 0.0, 1.0);
+        vec3 tintS = pow(uTint, vec3(1.0 / 2.2));
+        vec3 holo = mix(sr, tintS * (0.25 + lum * 1.1), 0.15);
+        float scan = 0.86 + 0.14 * sin(uv.y * 260.0 - uTime * 7.0);
+        float band = 1.0 + 0.25 * smoothstep(0.0, 0.04, abs(fract(uv.y * 1.2 - uTime * 0.35) - 0.5) - 0.46);
         float d = length(vUv - 0.5);
-        float mask = smoothstep(0.47, 0.40, d);
-        float ring = smoothstep(0.43, 0.47, d) * smoothstep(0.5, 0.47, d);
-        float flick = 0.92 + 0.08 * sin(uTime * 23.0) * sin(uTime * 7.3);
-        vec3 c = col * scan * band + uTint * ring * 1.6;
-        float a = clamp(mask * 0.92 + ring, 0.0, 1.0) * flick * uOpacity;
+        float mask = smoothstep(0.47, 0.43, d);
+        float ring = smoothstep(0.43, 0.46, d) * smoothstep(0.5, 0.47, d);
+        float vign = smoothstep(0.47, 0.25, d);                     // bordes un poco más oscuros
+        float flick = 0.95 + 0.05 * sin(uTime * 23.0) * sin(uTime * 7.3);
+        vec3 bg = vec3(0.03, 0.01, 0.08);
+        vec3 cS = mix(bg, holo * scan * band, 0.75 + 0.25 * vign);
+        vec3 c = pow(cS, vec3(2.2)) * mask + uTint * ring * 2.2;
+        float a = clamp(mask * 0.97 + ring, 0.0, 1.0) * flick * uOpacity;
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
       }`,
@@ -964,7 +968,7 @@ function frame() {
     m.mat.uniforms.uSun.value.set(0, 0, 0).applyMatrix4(system.matrixWorld);
     // Holograma: solo dentro del planeta y solo si cargó la foto
     const focus = selected === m.name || hovered === m.mesh;
-    const want = mode === 'planet' && m.hasPhoto ? (focus ? 1 : 0.75) : 0;
+    const want = mode === 'planet' && m.hasPhoto ? (focus ? 1 : 0.88) : 0;
     m.show += (want - m.show) * 0.1;
     m.holo.visible = m.show > 0.02;
     if (m.holo.visible) {

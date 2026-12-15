@@ -980,9 +980,9 @@ function enterPlanet(key) {
     active = key;
     data = dsets[key];
     selected = null;
-    tab = 'songs';
+    tab = key === 'hevy' ? 'artists' : 'songs'; // Hevy abre en Entrenos (la comparación con la última vez)
     setTabLabels();
-    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === 'songs')));
+    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     setGran(gran);
     setCredit();
   }

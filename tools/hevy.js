@@ -50,7 +50,8 @@ function hevyAggregate(csvText, uploadedAtMs = Date.now()) {
     if (get(r, 'set_type') === 'warmup') continue;
     const kg = parseFloat(get(r, 'weight_kg')) || 0;
     const reps = parseInt(get(r, 'reps'), 10) || 0;
-    w.sets.push({ ex: get(r, 'exercise_title'), kg, reps, vol: kg * reps });
+    const secs = parseInt(get(r, 'duration_seconds'), 10) || 0;
+    w.sets.push({ ex: get(r, 'exercise_title'), kg, reps, vol: kg * reps, secs });
   }
 
   const list = [...workouts.values()].sort((a, b) => a.start - b.start);
@@ -132,6 +133,27 @@ function hevyAggregate(csvText, uploadedAtMs = Date.now()) {
     periods[kind] = [...g.keys()].sort().map((k) => period(kind, k, g.get(k)));
   }
 
+  // Detalle de cada entreno (cronológico): ejercicios en orden y sus series [kg, reps(, segundos)]
+  const workoutsOut = list.map((w) => {
+    const by = new Map();
+    for (const st of w.sets) {
+      let e = by.get(st.ex);
+      if (!e) { e = { n: st.ex, s: [] }; by.set(st.ex, e); }
+      e.s.push(st.secs ? [st.kg, st.reps, st.secs] : [st.kg, st.reps]);
+    }
+    const d = w.start;
+    return {
+      id: `${iso(d)}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
+      date: iso(d),
+      label: `${DIAS[(d.getUTCDay() + 6) % 7][1].slice(0, 3)} ${d.getUTCDate()} ${MESES[d.getUTCMonth()]}`,
+      title: w.title,
+      minutes: w.minutes,
+      sets: w.sets.length,
+      vol: Math.round(w.sets.reduce((a, st) => a + st.vol, 0)),
+      ex: [...by.values()],
+    };
+  });
+
   const OFFSET = -6 * 3600 * 1000;
   const today = iso(new Date(uploadedAtMs + OFFSET));
   const last = list[list.length - 1];
@@ -142,6 +164,7 @@ function hevyAggregate(csvText, uploadedAtMs = Date.now()) {
     since: list.length ? keys(list[0].start).week : '',
     lastWorkout: last ? { date: iso(last.start), title: last.title } : null,
     totalWorkouts: list.length,
+    workouts: workoutsOut,
     periods,
   };
 }

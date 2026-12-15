@@ -184,3 +184,15 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
   .credit { position: static; padding: 6px 0 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .hint, .panel { transition: none; } }
+
+/* Hevy: detalle de entreno, deltas y línea de progreso */
+.rank li.ex { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 7px 4px; }
+.rank li.ex .t { white-space: normal; }
+.rank li.ex .r { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.delta { font-family: var(--mono); font-size: 11px; font-weight: 700; white-space: nowrap; min-width: 62px; text-align: right; color: var(--dim); }
+.delta.up { color: #4ade80; }
+.delta.down { color: #fb923c; }
+.delta.new { color: var(--magenta); }
+.spark { flex: none; overflow: visible; }
+.spark polyline { fill: none; stroke: var(--violet); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+.spark circle { fill: var(--magenta); }

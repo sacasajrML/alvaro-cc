@@ -698,6 +698,112 @@ function row(rank, title, sub, value, pct, attrs = {}, img = null) {
 }
 
 const kg = (n) => `${Math.round(n).toLocaleString('es-HN')} kg`;
+
+/* ───────────── Hevy: entrenos, comparación y progreso ───────────── */
+let selW = null; // id del entreno abierto en la pestaña Entrenos (null = el más reciente del periodo)
+const hevyWorkouts = () => (dsets.hevy && dsets.hevy.workouts) || [];
+const fmt = (n) => String(Math.round(n * 10) / 10).replace(/\.0$/, '');
+const topSet = (sets) => sets.reduce((b, x) => (!b || x[0] > b[0] || (x[0] === b[0] && (x[1] > b[1] || (x[1] === b[1] && (x[2] || 0) > (b[2] || 0)))) ? x : b), null);
+const secTxt = (t) => (t >= 120 ? `${fmt(t / 60)} min` : `${t} s`);
+const setTxt = (x) => (x[2] && !x[1] ? secTxt(x[2]) : x[0] ? `${fmt(x[0])} kg × ${x[1]}` : `${x[1]} reps`);
+// Puntaje de una serie para ver progreso: 1RM estimado (Epley); sin peso, las reps; sin reps, los segundos
+const score = (x) => (x[0] ? x[0] * (1 + x[1] / 30) : x[1] || x[2] || 0);
+
+function workoutsIn(period) {
+  if (!period) return [];
+  const all = hevyWorkouts();
+  if (gran === 'week') {
+    const end = isoUTC(new Date(Date.parse(`${period.key}T00:00:00Z`) + 6 * 86400000));
+    return all.filter((w) => w.date >= period.key && w.date <= end);
+  }
+  return all.filter((w) => w.date.startsWith(period.key));
+}
+
+function prevSame(w) {
+  const all = hevyWorkouts();
+  for (let i = all.indexOf(w) - 1; i >= 0; i--) if (all[i].title === w.title) return all[i];
+  return null;
+}
+
+// Mejor puntaje por entreno de un ejercicio, hasta la fecha `upTo` (incluida)
+function exHistory(name, upTo) {
+  const out = [];
+  for (const w of hevyWorkouts()) {
+    if (upTo && w.id > upTo) break;
+    const e = w.ex.find((x) => x.n === name);
+    if (e) out.push(Math.max(...e.s.map(score)));
+  }
+  return out.slice(-12);
+}
+
+function spark(vals, w = 56, h = 18) {
+  if (vals.length < 2) return null;
+  const NS = 'http://www.w3.org/2000/svg';
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const pts = vals.map((v, i) => [2 + (i * (w - 4)) / (vals.length - 1), h - 3 - ((v - lo) / span) * (h - 6)]);
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('width', w);
+  svg.setAttribute('height', h);
+  svg.setAttribute('class', 'spark');
+  const line = document.createElementNS(NS, 'polyline');
+  line.setAttribute('points', pts.map((q) => q.join(',')).join(' '));
+  svg.append(line);
+  const dot = document.createElementNS(NS, 'circle');
+  dot.setAttribute('cx', pts[pts.length - 1][0]);
+  dot.setAttribute('cy', pts[pts.length - 1][1]);
+  dot.setAttribute('r', 2.2);
+  svg.append(dot);
+  return svg;
+}
+
+// Diferencia de la mejor serie contra la última vez de la misma rutina
+function deltaOf(cur, prev) {
+  if (!prev) return ['new', 'nuevo'];
+  const a = topSet(cur), b = topSet(prev);
+  const d = (x, unit) => `${x > 0 ? '▲ +' : '▼ −'}${unit === 's' ? secTxt(Math.abs(x)) : `${fmt(Math.abs(x))} ${unit === 'reps' && Math.abs(x) === 1 ? 'rep' : unit}`}`;
+  if (Math.abs(a[0] - b[0]) > 0.01) return [a[0] > b[0] ? 'up' : 'down', d(a[0] - b[0], 'kg')];
+  if (a[1] !== b[1]) return [a[1] > b[1] ? 'up' : 'down', d(a[1] - b[1], 'reps')];
+  if ((a[2] || 0) !== (b[2] || 0)) return [a[2] > b[2] ? 'up' : 'down', d((a[2] || 0) - (b[2] || 0), 's')];
+  const v = (sets) => sets.reduce((t, x) => t + x[0] * x[1], 0);
+  const dv = v(cur) - v(prev);
+  return Math.abs(dv) < 1 ? ['same', '='] : [dv > 0 ? 'up' : 'down', d(dv, 'kg vol.')];
+}
+
+function setsSummary(sets) {
+  const same = sets.every((x) => x[0] === sets[0][0] && x[1] === sets[0][1] && (x[2] || 0) === (sets[0][2] || 0));
+  return same ? `${sets.length} × ${setTxt(sets[0])}` : sets.map((x) => (x[2] && !x[1] ? secTxt(x[2]) : x[0] ? `${fmt(x[0])}×${x[1]}` : `${x[1]}`)).join(' · ');
+}
+
+function renderWorkoutDetail(w, box) {
+  const prev = prevSame(w);
+  $('focus-title').textContent = `${w.title} · ${w.label}`;
+  const ul = $('focus-list');
+  ul.replaceChildren();
+  const head = el('li', 'sub noimg');
+  if (prev) {
+    const pct = prev.vol ? Math.round(((w.vol - prev.vol) / prev.vol) * 100) : 0;
+    head.append(el('span', 't', `vs. ${prev.label} (misma rutina)`), el('span', `p delta ${pct > 0 ? 'up' : pct < 0 ? 'down' : 'same'}`, `${kg(w.vol)} ${pct > 0 ? '▲' : pct < 0 ? '▼' : '='} ${Math.abs(pct)}%`));
+  } else {
+    head.append(el('span', 't', 'Primera vez que registras esta rutina'), el('span', 'p', kg(w.vol)));
+  }
+  ul.append(head);
+  w.ex.forEach((e) => {
+    const pe = prev && prev.ex.find((x) => x.n === e.n);
+    const [cls, txt] = deltaOf(e.s, pe && pe.s);
+    const li = el('li', 'ex');
+    const left = el('span', 't', e.n);
+    left.append(el('span', 'u', setsSummary(e.s)));
+    const right = el('span', 'r');
+    const sp = spark(exHistory(e.n, w.id));
+    if (sp) right.append(sp);
+    right.append(el('span', `delta ${cls}`, txt));
+    li.append(left, right);
+    ul.append(li);
+  });
+  box.hidden = false;
+}
+
 const moonList = (c) => (active === 'hevy'
   ? c.topExercises.map((e) => ({ name: e.name, plays: e.sets, image: '' }))
   : c.topArtists);
@@ -718,8 +824,15 @@ function renderRank() {
       list.append(li);
     });
   } else if (tab === 'artists' && hv) {
-    const max = Math.max(1, ...cur.sessions.map((w) => w.volume));
-    cur.sessions.forEach((w, i) => list.append(row(i + 1, w.title, `${w.label} · ${w.minutes} min · ${w.sets} series`, kg(w.volume), w.volume / max)));
+    const ws = workoutsIn(cur).slice().reverse();
+    const max = Math.max(1, ...ws.map((w) => w.vol));
+    const open = selW || (ws[0] && ws[0].id);
+    ws.forEach((w, i) => {
+      const li = row(i + 1, w.title, `${w.label} · ${w.minutes} min · ${w.sets} series`, kg(w.vol), w.vol / max, { 'data-artist': '' });
+      if (w.id === open) li.classList.add('sel');
+      li.addEventListener('click', () => { selW = w.id; renderRank(); renderFocus(); });
+      list.append(li);
+    });
   } else if (tab === 'songs') {
     const max = Math.max(1, ...cur.topSongs.map((x) => x.plays));
     cur.topSongs.forEach((x, i) => list.append(row(i + 1, x.name, x.artist, `${x.plays} rep.`, x.plays / max, {}, thumb(x.cover))));
@@ -750,6 +863,13 @@ function renderRank() {
 function renderFocus() {
   const box = $('focus');
   if (active === 'hevy') {
+    if (tab === 'artists') { // Entrenos: detalle del entreno abierto (por defecto, el más reciente del periodo)
+      const ws = workoutsIn(cur);
+      const w = ws.find((x) => x.id === selW) || ws[ws.length - 1];
+      if (!w) { box.hidden = true; return; }
+      renderWorkoutDetail(w, box);
+      return;
+    }
     const e = cur && selected ? cur.topExercises.find((x) => x.name === selected) : null;
     box.hidden = !e;
     if (!e) return;
@@ -758,6 +878,8 @@ function renderFocus() {
     ul.replaceChildren();
     [['Mejor serie', e.bestKg ? `${e.bestKg} kg × ${e.bestReps}` : `${e.bestReps} reps`], ['Reps totales', String(e.reps)], ['Volumen', kg(e.volume)], ['Entrenos', String(e.workouts)]]
       .forEach(([k, v]) => { const li = el('li', 'sub noimg'); li.append(el('span', 't', k), el('span', 'p', v)); ul.append(li); });
+    const sp = spark(exHistory(e.name), 140, 28);
+    if (sp) { const li = el('li', 'sub noimg'); li.append(el('span', 't', 'Progreso (mejor serie)'), sp); ul.append(li); }
     return;
   }
   const a = cur && selected ? cur.topArtists.find((x) => x.name === selected) : null;
@@ -785,6 +907,7 @@ function setTab(next) {
   tab = next;
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === next)));
   renderRank();
+  if (active === 'hevy') renderFocus();
 }
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
@@ -926,6 +1049,7 @@ function selectPeriod(key) {
   const p = data.periods[gran].find((x) => x.key === key);
   if (!p || (cur && cur.key === key && cur.label === p.label)) return;
   cur = p;
+  selW = null;
   if (selected && !moonList(cur).slice(0, 5).some((a) => a.name === selected)) selected = null;
   buildBars(cur.buckets);
   buildMoons(moonList(cur));

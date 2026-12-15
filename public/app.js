@@ -1349,31 +1349,182 @@ document.addEventListener('visibilitychange', () => {
 });
 
 
-/* ───────────── Cohetes: un astronauta viaja entre planetas contando un dato ───────────── */
-const ROCKET_SVG = `
-<svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
-  <g class="flame"><path d="M44 96 Q60 128 76 96 Z" fill="#ffb347"/><path d="M50 96 Q60 116 70 96 Z" fill="#fff3b0"/></g>
-  <path d="M60 18 C80 32 84 60 80 94 L40 94 C36 60 40 32 60 18 Z" fill="#f4efff" stroke="#2a1458" stroke-width="3"/>
-  <path d="M40 74 L24 96 L42 92 Z" fill="#a855f7" stroke="#2a1458" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M80 74 L96 96 L78 92 Z" fill="#a855f7" stroke="#2a1458" stroke-width="3" stroke-linejoin="round"/>
-  <circle cx="60" cy="62" r="9" fill="#7cc4ff" stroke="#2a1458" stroke-width="3"/>
-  <path d="M60 18 C68 24 72 30 74 36 L46 36 C48 30 52 24 60 18 Z" fill="#e879f9" stroke="#2a1458" stroke-width="3" stroke-linejoin="round"/>
-  <g class="astro">
-    <path d="M47 40 Q44 50 38 54" stroke="#2a1458" stroke-width="7" stroke-linecap="round" fill="none"/>
-    <path d="M47 40 Q44 50 38 54" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
-    <path d="M54 40 Q55 50 50 56" stroke="#2a1458" stroke-width="7" stroke-linecap="round" fill="none"/>
-    <path d="M54 40 Q55 50 50 56" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
-    <rect x="40" y="22" width="22" height="20" rx="9" fill="#ffffff" stroke="#2a1458" stroke-width="3"/>
-    <path d="M60 28 Q72 22 76 14" stroke="#2a1458" stroke-width="7" stroke-linecap="round" fill="none" class="wave"/>
-    <path d="M60 28 Q72 22 76 14" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none" class="wave"/>
-    <circle cx="51" cy="12" r="11" fill="#ffffff" stroke="#2a1458" stroke-width="3"/>
-    <ellipse cx="53" cy="12" rx="7" ry="5.5" fill="#3b1d7a"/>
-    <ellipse cx="55.5" cy="10" rx="2.2" ry="1.4" fill="#ffffff" opacity=".8"/>
-  </g>
-</svg>`;
+/* ───────────── Cohetes: un astronauta 3D viaja entre planetas contando un dato ───────────── */
+// Modelo hecho con formas de Three.js (sin archivos externos): cohete acostado y un astronauta montado encima.
+const ROCKET_PX = 150;
+const rocketEl = document.createElement('div');
+rocketEl.className = 'rocket';
+rocketEl.hidden = true;
+const rCanvas = document.createElement('canvas');
+rocketEl.append(rCanvas);
+const bubble = document.createElement('div');
+bubble.className = 'bubble';
+bubble.hidden = true;
+document.body.append(rocketEl, bubble);
+
+const rRenderer = new THREE.WebGLRenderer({ canvas: rCanvas, antialias: true, alpha: true });
+rRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+rRenderer.setSize(ROCKET_PX, ROCKET_PX);
+rRenderer.outputColorSpace = THREE.SRGBColorSpace;
+const rScene = new THREE.Scene();
+const rCam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+rCam.position.set(0, 1.2, 11);
+rCam.lookAt(0, 0.7, 0);
+rScene.add(new THREE.HemisphereLight(0xffffff, 0x4c1d95, 1.4));
+const rKey = new THREE.DirectionalLight(0xffffff, 2.2);
+rKey.position.set(-3, 5, 6);
+rScene.add(rKey);
+const rRim = new THREE.DirectionalLight(0xe879f9, 2.5);
+rRim.position.set(2, 1, -6);
+rScene.add(rRim);
+
+// Sombreado cartoon de 3 tonos + contorno morado oscuro
+const toonGrad = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]), 3, 1);
+toonGrad.minFilter = toonGrad.magFilter = THREE.NearestFilter;
+toonGrad.needsUpdate = true;
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: toonGrad, ...extra });
+const INK = new THREE.MeshBasicMaterial({ color: 0x2a1458, side: THREE.BackSide });
+function part(geo, mat, parent, pos, rot, outline = 0.06) {
+  const m = new THREE.Mesh(geo, mat);
+  if (pos) m.position.set(...pos);
+  if (rot) m.rotation.set(...rot);
+  if (outline) {
+    const o = new THREE.Mesh(geo, INK);
+    o.scale.setScalar(1 + outline);
+    m.add(o);
+  }
+  parent.add(m);
+  return m;
+}
+// Extremidad tipo cápsula que va del punto a al punto b
+const _up = new THREE.Vector3(0, 1, 0);
+function limb(parent, a, b, r, mat) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const len = A.distanceTo(B);
+  const m = part(new THREE.CapsuleGeometry(r, len, 6, 12), mat, parent, null, null, 0.12);
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(_up, B.clone().sub(A).normalize());
+  return m;
+}
+
+const WHITE = toon(0xf7f3ff), LILAC = toon(0xc4b5fd), PURPLE = toon(0xa855f7), MAGENTA = toon(0xe879f9), DARK = toon(0x3b1d7a);
+const craft = new THREE.Group();   // gira hacia donde viaja
+const body3d = new THREE.Group();  // se mece un poco para que se note que es 3D
+craft.add(body3d);
+rScene.add(craft);
+
+// Cohete: acostado, con la punta hacia +X
+const ship = new THREE.Group();
+ship.rotation.z = -Math.PI / 2;
+body3d.add(ship);
+const prof = [[0, -1.5], [0.5, -1.5], [0.68, -1.0], [0.74, -0.2], [0.66, 0.6], [0.5, 1.05]].map(([x, y]) => new THREE.Vector2(x, y));
+part(new THREE.LatheGeometry(prof, 32), WHITE, ship, null, null, 0.05);
+part(new THREE.ConeGeometry(0.5, 0.75, 32), MAGENTA, ship, [0, 1.42, 0], null, 0.06);
+part(new THREE.CylinderGeometry(0.36, 0.46, 0.3, 24), DARK, ship, [0, -1.62, 0], null, 0.06);
+part(new THREE.TorusGeometry(0.75, 0.07, 10, 32), PURPLE, ship, [0, -0.2, 0], [Math.PI / 2, 0, 0], 0);
+for (let i = 0; i < 3; i++) {
+  const fin = new THREE.Group();
+  fin.rotation.y = (i / 3) * Math.PI * 2 + Math.PI / 2;
+  ship.add(fin);
+  part(new THREE.BoxGeometry(0.1, 0.7, 0.55), PURPLE, fin, [0, -1.15, 0.85], [0.35, 0, 0], 0.12);
+}
+// Ventana mirando a la cámara
+const win = part(new THREE.SphereGeometry(0.24, 20, 14), new THREE.MeshStandardMaterial({ color: 0x7cc4ff, emissive: 0x1e3a8a, emissiveIntensity: 0.6, roughness: 0.2 }), ship, [0, 0.35, 0.6], null, 0);
+win.scale.z = 0.45;
+part(new THREE.TorusGeometry(0.25, 0.05, 8, 24), PURPLE, ship, [0, 0.35, 0.63], null, 0);
+// Fuego
+const flame = new THREE.Group();
+flame.position.y = -1.78;
+ship.add(flame);
+const fOut = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.0, 16), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.9 }));
+fOut.rotation.x = Math.PI; fOut.position.y = -0.5;
+const fIn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 16), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+fIn.rotation.x = Math.PI; fIn.position.y = -0.3;
+flame.add(fOut, fIn);
+
+// Astronauta montado encima, mirando a la cámara y un poco hacia adelante
+const astro = new THREE.Group();
+astro.position.set(-0.45, 0.6, 0);
+astro.rotation.y = 0.5;
+astro.scale.setScalar(1.3);
+body3d.add(astro);
+part(new THREE.CapsuleGeometry(0.3, 0.32, 8, 16), WHITE, astro, [0, 0.55, 0], [0, 0, -0.12], 0.08);
+part(new THREE.BoxGeometry(0.46, 0.55, 0.26), LILAC, astro, [-0.05, 0.6, -0.36], [0, 0, -0.12], 0.08);
+part(new THREE.BoxGeometry(0.2, 0.12, 0.04), MAGENTA, astro, [0.05, 0.68, 0.29], null, 0); // parche en el pecho
+// Casco
+const head = new THREE.Group();
+head.position.set(0.05, 1.22, 0);
+astro.add(head);
+part(new THREE.SphereGeometry(0.42, 24, 18), WHITE, head, null, null, 0.05);
+const visor = part(new THREE.SphereGeometry(0.3, 24, 18), new THREE.MeshStandardMaterial({ color: 0x2b1366, metalness: 0.6, roughness: 0.15, emissive: 0x2a0a5e, emissiveIntensity: 0.4 }), head, [0.06, 0.02, 0.3], null, 0);
+visor.scale.set(1, 0.8, 0.6);
+part(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), head, [-0.02, 0.12, 0.48], null, 0);
+part(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 8), DARK, head, [-0.1, 0.5, -0.05], [0, 0, 0.2], 0);
+part(new THREE.SphereGeometry(0.08, 12, 10), MAGENTA, head, [-0.13, 0.66, -0.05], null, 0.1);
+// Piernas a cada lado del cohete, botas moradas
+for (const s of [1, -1]) {
+  limb(astro, [0.05, 0.28, 0.2 * s], [0.42, 0.12, 0.62 * s], 0.14, WHITE);
+  limb(astro, [0.42, 0.12, 0.62 * s], [0.48, -0.42, 0.72 * s], 0.13, WHITE);
+  part(new THREE.SphereGeometry(0.17, 14, 10), PURPLE, astro, [0.55, -0.55, 0.72 * s], null, 0.1).scale.set(1.3, 0.8, 0.9);
+}
+// Brazo que se agarra del cohete
+limb(astro, [0.05, 0.78, -0.3], [0.45, 0.25, -0.45], 0.11, WHITE);
+part(new THREE.SphereGeometry(0.12, 12, 10), PURPLE, astro, [0.48, 0.2, -0.46], null, 0.1);
+// Brazo que saluda (gira desde el hombro)
+const shoulder = new THREE.Group();
+shoulder.position.set(0.05, 0.8, 0.32);
+astro.add(shoulder);
+limb(shoulder, [0, 0, 0], [0.2, 0.5, 0.12], 0.11, WHITE);
+part(new THREE.SphereGeometry(0.12, 12, 10), PURPLE, shoulder, [0.22, 0.6, 0.13], null, 0.1);
+
+craft.scale.setScalar(0.88);
+let heading = 0, facing = 0;
+function drawRocket(now, dx, dy, speed) {
+  const tt = now / 1000;
+  // Hacia dónde va: derecha (facing 0) o izquierda (facing π); inclinación según la curva
+  const goingLeft = dx < 0;
+  const tilt = Math.max(-0.55, Math.min(0.55, goingLeft ? Math.atan2(-dy, -dx) : Math.atan2(-dy, dx)));
+  heading += (tilt * 0.7 - heading) * 0.08;
+  facing += ((goingLeft ? Math.PI : 0) - facing) * 0.12;
+  craft.rotation.set(0, facing, heading);
+  body3d.rotation.y = Math.sin(tt * 0.9) * 0.4 * MOTION;
+  body3d.rotation.x = Math.sin(tt * 1.3) * 0.08 * MOTION;
+  shoulder.rotation.x = (-0.2 + Math.sin(tt * 5 * speed) * 0.45) * MOTION;
+  shoulder.rotation.z = Math.sin(tt * 5 * speed + 1) * 0.2 * MOTION;
+  head.rotation.y = Math.sin(tt * 0.7) * 0.25 * MOTION;
+  const f = 0.85 + Math.sin(tt * 38) * 0.15 * MOTION;
+  flame.scale.set(f, (0.7 + 0.5 * speed) * f, f);
+  rRenderer.render(rScene, rCam);
+}
 
 const fmtK = (n) => Math.round(n).toLocaleString('en-US');
-const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
+
+// Lunes (YYYY-MM-DD, hora local) de la semana de una fecha
+function mondayKey(d) {
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  return `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}-${String(m.getDate()).padStart(2, '0')}`;
+}
+const DAY = 864e5;
+
+// Comparación semanal del gym: solo semanas completas y seguidas, con datos suficientes en las dos
+function weekCompareFact(wk) {
+  const thisWeek = mondayKey(new Date());
+  const done = wk.filter((w) => w.key < thisWeek);
+  const cur = done[done.length - 1], prev = done[done.length - 2];
+  if (!cur || !prev || !cur.volume || !prev.volume) return null;
+  const lastWeek = mondayKey(new Date(Date.now() - 7 * DAY));
+  if (cur.key !== lastWeek) return null; // la última semana con datos ya es vieja
+  if (new Date(cur.key) - new Date(prev.key) !== 7 * DAY) return null; // hubo una semana sin entrenos entre medio
+  if (cur.workouts >= 2 && prev.workouts >= 2) {
+    const d = Math.round(((cur.volume - prev.volume) / prev.volume) * 100);
+    if (Math.abs(d) < 5) return `Last week you lifted ${fmtK(cur.volume)} kg, same as the week before. Steady orbit. 🛰️`;
+    return d > 0
+      ? `Last week you lifted ${fmtK(cur.volume)} kg in ${cur.workouts} workouts, ${d}% more than the week before. Somebody's been eating their space food. 🚀`
+      : `Last week you lifted ${fmtK(cur.volume)} kg, ${-d}% less than the week before. Recovery week? Even astronauts float sometimes. 🛰️`;
+  }
+  if (cur.workouts > prev.workouts) return `Last week: ${cur.workouts} workouts and ${fmtK(cur.volume)} kg lifted. The week before, just ${plural(prev.workouts, 'workout', 'workouts')}. Welcome back to orbit. 🚀`;
+  return null;
+}
 
 function rocketFacts() {
   const out = [];
@@ -1384,11 +1535,8 @@ function rocketFacts() {
       out.push({ from: 'hevy', to: 'spotify', text: `You've lifted ${fmtK(yr.volume)} kg in ${yr.key}. That's about ${fmtK(yr.volume / 5000)} elephants. 🐘 They're impressed.` });
       out.push({ from: 'hevy', to: 'spotify', text: `${yr.workouts} workouts in ${yr.key}: ${fmtK(yr.minutes / 60)} hours in the gym. That's ${fmt(yr.minutes / 1440)} full days of nonstop lifting. No wonder the rocket feels lighter. 🏋️` });
     }
-    const wk = hv.periods.week, cur = wk[wk.length - 1], prev = wk[wk.length - 2];
-    if (cur && prev && prev.volume) {
-      const d = Math.round(((cur.volume - prev.volume) / prev.volume) * 100);
-      out.push({ from: 'hevy', to: 'spotify', text: d >= 0 ? `This week's volume is up ${d}% vs last week. Somebody's been eating their space food. 🚀` : `Volume is down ${-d}% vs last week. Recovery week? Even astronauts float sometimes. 🛰️` });
-    }
+    const wf = weekCompareFact(hv.periods.week);
+    if (wf) out.push({ from: 'hevy', to: 'spotify', text: wf });
     const ws = hv.workouts || [];
     if (ws.length) {
       const cnt = {};
@@ -1419,19 +1567,13 @@ function rocketFacts() {
   return out;
 }
 
-const rocketEl = document.createElement('div');
-rocketEl.className = 'rocket';
-rocketEl.innerHTML = ROCKET_SVG;
-rocketEl.hidden = true;
-const bubble = document.createElement('div');
-bubble.className = 'bubble';
-bubble.hidden = true;
-document.body.append(rocketEl, bubble);
-
 let trip = null;
 let factIdx = 0;
 let factOrder = [];
 let nextTripAt = performance.now() + 6000;
+let hoverRocket = false;
+let speed = 1, lastRT = performance.now();
+const HOVER_SPEED = 0.3; // con el mouse encima va a 30%
 const _wp = new THREE.Vector3();
 function screenOf(obj) {
   obj.getWorldPosition(_wp).project(camera);
@@ -1446,52 +1588,63 @@ function launch() {
   if (!factOrder.length || factIdx >= factOrder.length) { factOrder = facts.map((_, i) => i).sort(() => Math.random() - 0.5); factIdx = 0; }
   const f = facts[factOrder[factIdx++ % facts.length]] || facts[0];
   const flip = Math.random() < 0.5;
-  trip = { from: flip ? f.to : f.from, to: flip ? f.from : f.to, text: f.text, t0: performance.now(), dur: 7000, pinned: false, said: false };
+  trip = { from: flip ? f.to : f.from, to: flip ? f.from : f.to, text: f.text, p: 0, dur: 7000, pinned: false, said: false };
   bubble.hidden = true;
   rocketEl.hidden = false;
 }
 
 function rocketLoop(now) {
   requestAnimationFrame(rocketLoop);
+  const dt = Math.min(100, now - lastRT);
+  lastRT = now;
   const show = mode === 'system' && !document.hidden;
   if (!show) { rocketEl.hidden = true; bubble.hidden = true; if (trip && !trip.pinned) trip = null; return; }
   if (!trip) { if (now > nextTripAt) launch(); return; }
+  // Frena suave al pasar el mouse y acelera suave al salir
+  const target = trip.pinned ? 0 : hoverRocket ? HOVER_SPEED : 1;
+  speed += (target - speed) * Math.min(1, dt / 180);
+  trip.p = Math.min(1, trip.p + (dt / trip.dur) * speed);
+  const t = trip.p;
   const a = screenOf(ROOT_OF[trip.from]), b = screenOf(ROOT_OF[trip.to]);
-  let t = Math.min(1, (now - trip.t0) / trip.dur);
-  if (trip.pinned) t = trip.tPin;
   const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   // Curva por arriba de los dos planetas
   const cx = (a.x + b.x) / 2, cy = Math.min(a.y, b.y) - Math.max(90, Math.abs(a.x - b.x) * 0.35);
   const x = (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * cx + e * e * b.x;
   const y = (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * cy + e * e * b.y;
   const dx = 2 * (1 - e) * (cx - a.x) + 2 * e * (b.x - cx), dy = 2 * (1 - e) * (cy - a.y) + 2 * e * (b.y - cy);
-  const ang = Math.atan2(dy, dx) * 180 / Math.PI + 90;
   const bob = Math.sin(now / 260) * 3 * MOTION;
-  rocketEl.style.transform = `translate(${x - 56}px, ${y - 56 + bob}px) rotate(${ang * 0.35}deg)`;
-  rocketEl.style.opacity = String(Math.min(1, t * 8, (1 - t) * 8 + (trip.pinned ? 1 : 0)));
+  rocketEl.style.transform = `translate(${x - ROCKET_PX / 2}px, ${y - ROCKET_PX / 2 + bob}px)`;
+  rocketEl.style.opacity = String(trip.pinned ? 1 : Math.min(1, t * 8, (1 - t) * 8));
+  drawRocket(now, dx, dy, Math.max(0.25, speed));
   // Habla a la mitad del viaje
   if (t > 0.18 && !trip.said) { trip.said = true; bubble.textContent = trip.text; bubble.hidden = false; }
   if (!bubble.hidden) {
     const bw = bubble.offsetWidth || 240;
-    bubble.style.transform = `translate(${Math.max(8, Math.min(innerWidth - bw - 8, x - bw / 2))}px, ${Math.max(8, y - 64 - bubble.offsetHeight)}px)`;
+    bubble.style.transform = `translate(${Math.max(8, Math.min(innerWidth - bw - 8, x - bw / 2))}px, ${Math.max(8, y - 72 - bubble.offsetHeight)}px)`;
     if (t > 0.9 && !trip.pinned) bubble.classList.add('out'); else bubble.classList.remove('out');
   }
   if (t >= 1 && !trip.pinned) {
     trip = null;
     rocketEl.hidden = true;
     bubble.hidden = true;
+    hoverRocket = false;
+    speed = 1;
     nextTripAt = now + 22000 + Math.random() * 10000;
   }
 }
 // Tocar al astronauta lo detiene para leer con calma; otro toque lo deja seguir
 function togglePin() {
   if (!trip) return;
-  if (trip.pinned) { trip.pinned = false; trip.t0 = performance.now() - trip.tPin * trip.dur; }
-  else { trip.pinned = true; trip.tPin = Math.min(1, (performance.now() - trip.t0) / trip.dur); trip.said = true; bubble.textContent = trip.text; bubble.hidden = false; }
+  trip.pinned = !trip.pinned;
+  if (trip.pinned) { trip.said = true; bubble.textContent = trip.text; bubble.hidden = false; }
   bubble.classList.toggle('pinned', trip.pinned);
 }
 rocketEl.addEventListener('click', togglePin);
 bubble.addEventListener('click', togglePin);
+for (const n of [rocketEl, bubble]) {
+  n.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hoverRocket = true; });
+  n.addEventListener('pointerleave', () => { hoverRocket = false; });
+}
 window.__launchRocket = () => { nextTripAt = 0; trip = null; };
 requestAnimationFrame(rocketLoop);
 

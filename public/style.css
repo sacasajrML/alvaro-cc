@@ -198,14 +198,10 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
 .spark circle { fill: var(--magenta); }
 
 /* Cohete con astronauta */
-.rocket { position: fixed; left: 0; top: 0; z-index: 4; width: 112px; height: 112px; cursor: pointer; will-change: transform; filter: drop-shadow(0 0 10px rgba(232, 121, 249, .55)); }
-.rocket .flame { transform-origin: 60px 96px; animation: flame .18s ease-in-out infinite alternate; }
-.rocket .wave { transform-origin: 60px 28px; animation: wave 1.1s ease-in-out infinite; }
-@keyframes flame { from { transform: scaleY(.75); } to { transform: scaleY(1.15); } }
-@keyframes wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-22deg); } }
+.rocket { position: fixed; left: 0; top: 0; z-index: 4; width: 150px; height: 150px; cursor: pointer; will-change: transform; filter: drop-shadow(0 0 10px rgba(232, 121, 249, .5)); }
+.rocket canvas { display: block; width: 150px; height: 150px; }
 .bubble { position: fixed; left: 0; top: 0; z-index: 5; max-width: 260px; padding: 10px 13px; border-radius: 16px; background: #fbf7ff; color: #24104a;
   font: 600 13px/1.35 -apple-system, "Segoe UI", system-ui, sans-serif; box-shadow: 0 8px 28px rgba(20, 0, 60, .45); cursor: pointer; transition: opacity .4s; }
 .bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: #fbf7ff; }
 .bubble.out { opacity: 0; }
 .bubble.pinned { outline: 2px solid var(--magenta); }
-@media (prefers-reduced-motion: reduce) { .rocket .flame, .rocket .wave { animation: none; } }

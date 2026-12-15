@@ -9,7 +9,7 @@ Cada fuente de datos es un **planeta** que orbita un **agujero negro** central (
 
 - **Planeta 01 — Spotify** (verde, logo planetizado). Lunas = top artistas con foto en holograma y swirls de 3 colores de la foto.
 - **Planeta 02 — Hevy** (azul, gimnasio). Lunas = top ejercicios. Abre en la pestaña *Entrenos*: compara cada entreno con la última vez de la misma rutina (por nombre) y muestra mini líneas de progreso (1RM estimado).
-- **Cohetes**: en vista *Sistema*, cada 22–32 s un astronauta cartoon sentado en un cohete viaja entre planetas y cuenta un dato en **inglés** (tocarlo lo pausa). Hoy los datos se calculan en el navegador (`rocketFacts()` en `app.js`).
+- **Cohetes**: en vista *Sistema*, cada 22–32 s un astronauta 3D cartoon (formas de Three.js en un canvas propio, sin modelos externos) montado en un cohete viaja entre planetas y cuenta un dato en **inglés** (tocarlo lo pausa; con el mouse encima va al 30%). La comparación semanal del gym solo usa semanas completas y seguidas, y da % solo si ambas tienen ≥2 entrenos. Hoy los datos se calculan en el navegador (`rocketFacts()` en `app.js`).
 - Timeline arriba: Semanas (12) / Meses (12) / Año (5); periodos sin datos aparecen bloqueados.
 
 URL: **https://acc.metriclab.tech** (Cloudflare Workers + Cloudflare Access; solo entra alvaro.jr@metriclab.tech con PIN por correo).

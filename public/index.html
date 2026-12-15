@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#07030f">
   <title>Alvaro CC</title>
-  <meta name="claude:search" content="Dashboard personal de métricas con tema espacial morado: un sistema solar 3D con una estrella central y un planeta de Spotify en órbita con lunas por artista y barras por día. Se arrastra para girar y se tocan las lunas para ver rankings. Paneles con minutos escuchados, top canciones, artistas y semanas pasadas, estilo HUD de ciencia ficción.">
+  <meta name="claude:search" content="Dashboard personal de métricas con tema espacial morado: un sistema solar 3D con un agujero negro central y planetas de Spotify y Hevy en órbita con lunas por artista y barras por día. Se arrastra para girar y se tocan las lunas para ver rankings. Paneles con minutos escuchados, top canciones, artistas y semanas pasadas, estilo HUD de ciencia ficción.">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -36,13 +36,18 @@
       <div class="tl-note" id="tl-note"></div>
     </section>
 
+    <div class="alert" id="alert" role="status" hidden>
+      <span id="alert-text"></span>
+      <a id="alert-btn" href="shortcuts://run-shortcut?name=Hevy%20a%20Alvaro%20CC">Actualizar</a>
+    </div>
+
     <section class="panel left" aria-label="Resumen de la semana">
       <h2><span id="period-kind">Semana</span> <small id="week-label">—</small></h2>
       <div class="cards">
-        <div class="card"><div class="k">Minutos escuchados</div><div class="v big" id="v-minutes">—</div></div>
-        <div class="card"><div class="k">Reproducciones</div><div class="v" id="v-plays">—</div></div>
-        <div class="card wide"><div class="k">Artista top</div><div class="v" id="v-artist">—</div></div>
-        <div class="card wide song"><div class="cover" id="v-song-cover"></div><div><div class="k">Canción top</div><div class="v" id="v-song">—</div><div class="s" id="v-song-artist"></div></div></div>
+        <div class="card"><div class="k" id="k-minutes">Minutos escuchados</div><div class="v big" id="v-minutes">—</div></div>
+        <div class="card"><div class="k" id="k-plays">Reproducciones</div><div class="v" id="v-plays">—</div></div>
+        <div class="card wide"><div class="k" id="k-artist">Artista top</div><div class="v" id="v-artist">—</div></div>
+        <div class="card wide song"><div class="cover" id="v-song-cover"></div><div><div class="k" id="k-song">Canción top</div><div class="v" id="v-song">—</div><div class="s" id="v-song-artist"></div></div></div>
       </div>
       <div class="focus" id="focus" hidden>
         <h3 id="focus-title"></h3>
@@ -61,11 +66,12 @@
 
     <nav class="modules" aria-label="Módulos">
       <button class="mod sun" data-mode="system"><i></i>Sistema</button>
-      <button class="mod" data-mode="planet"><i></i>Spotify</button>
+      <button class="mod" data-planet="spotify"><i></i>Spotify</button>
+      <button class="mod hevy" data-planet="hevy"><i></i>Hevy</button>
       <button class="mod" disabled title="Próximamente"><i></i>+ Nuevo planeta</button>
     </nav>
     <div class="hint" id="hint">Toca el planeta Spotify para entrar</div>
-    <footer class="credit">Datos de <a href="https://open.spotify.com" target="_blank" rel="noopener">Spotify</a> · <span id="source">—</span></footer>
+    <footer class="credit" id="credit"></footer>
   </main>
 
   <div id="tip" role="status" hidden></div>

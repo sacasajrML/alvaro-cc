@@ -38,6 +38,14 @@ const root = new THREE.Group(); // el planeta Spotify con sus lunas y barras
 root.position.x = ORBIT_R;
 root.rotation.z = 0.18;
 orbitPivot.add(root);
+const HEVY_R = 31;
+const hevyPivot = new THREE.Group();
+hevyPivot.rotation.y = 5.1;
+system.add(hevyPivot);
+const hevyRoot = new THREE.Group(); // el planeta Hevy con sus lunas y barras
+hevyRoot.position.x = HEVY_R;
+hevyRoot.rotation.z = -0.25;
+hevyPivot.add(hevyRoot);
 
 /* ───────────── Fondo: estrellas y nebulosas ───────────── */
 function makeStars(count, radius, size) {
@@ -208,45 +216,121 @@ const atmosphere = new THREE.Mesh(
   }),
 );
 root.add(atmosphere);
+planet.userData.planet = 'spotify';
 
-scene.add(new THREE.AmbientLight(0x6d3fd1, 0.6));
-const sunLight = new THREE.PointLight(0xffe6c7, 3.2, 0, 0); // la estrella ilumina todo el sistema
-system.add(sunLight);
-
-/* ───────────── La estrella ───────────── */
-function sunTexture() {
-  const W = 512, H = 256;
+function hevyTexture() {
+  const W = 1024, H = 512;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const x = cv.getContext('2d');
-  x.fillStyle = '#ffd98a';
+  const g = x.createLinearGradient(0, 0, 0, H);
+  [[0, '#071a3a'], [0.25, '#0f3f86'], [0.5, '#1f7ae0'], [0.72, '#0f3f86'], [1, '#071a3a']].forEach(([o, c]) => g.addColorStop(o, c));
+  x.fillStyle = g;
   x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 900; i++) {
-    const px = Math.random() * W, py = Math.random() * H, r = 4 + Math.random() * 22;
-    const g = x.createRadialGradient(px, py, 0, px, py, r);
-    const hot = Math.random() < 0.5;
-    g.addColorStop(0, hot ? 'rgba(255,250,225,0.55)' : 'rgba(255,120,80,0.35)');
-    g.addColorStop(1, 'rgba(255,170,90,0)');
-    x.fillStyle = g;
-    x.fillRect(px - r, py - r, r * 2, r * 2);
+  for (let i = 0; i < 160; i++) {
+    const y = Math.random() * H, h = 2 + Math.random() * 18;
+    x.fillStyle = `rgba(${150 + Math.random() * 100 | 0},${200 + Math.random() * 55 | 0},255,${0.04 + Math.random() * 0.12})`;
+    x.fillRect(0, y, W, h);
+  }
+  for (let i = 0; i < 90; i++) {
+    const cx = Math.random() * W, cy = H * (0.2 + Math.random() * 0.6), rx = 10 + Math.random() * 50;
+    x.fillStyle = `rgba(200,235,255,${0.05 + Math.random() * 0.1})`;
+    x.beginPath(); x.ellipse(cx, cy, rx, rx * 0.25, 0, 0, Math.PI * 2); x.fill();
   }
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const star = new THREE.Mesh(new THREE.SphereGeometry(3.2, 64, 48), new THREE.MeshBasicMaterial({ map: sunTexture() }));
-system.add(star);
-const coronas = [
-  ['rgba(255,244,214,1)', 'rgba(255,200,120,0)', 13, 0.95],
-  ['rgba(255,140,190,0.75)', 'rgba(232,121,249,0)', 24, 0.7],
-  ['rgba(168,85,247,0.6)', 'rgba(168,85,247,0)', 46, 0.55],
-].map(([a, b, size, o]) => {
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(a, b), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: o }));
-  sp.scale.set(size, size, 1);
-  sp.userData.base = size;
-  system.add(sp);
-  return sp;
+const hevyPlanet = new THREE.Mesh(
+  new THREE.SphereGeometry(1.7, 64, 48),
+  new THREE.MeshStandardMaterial({ map: hevyTexture(), roughness: 0.7, emissive: 0x0a2a5a, emissiveIntensity: 0.45 }),
+);
+hevyPlanet.userData = { kind: 'planet', planet: 'hevy' };
+hevyRoot.add(hevyPlanet);
+const hevyAtmo = new THREE.Mesh(new THREE.SphereGeometry(1.84, 64, 48), atmosphere.material.clone());
+hevyAtmo.material.uniforms.uColor.value = new THREE.Color(0x4aa8ff);
+hevyRoot.add(hevyAtmo);
+const hevyRing = new THREE.Mesh(
+  new THREE.RingGeometry(2.3, 3.3, 128),
+  new THREE.MeshBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+);
+hevyRing.rotation.x = -Math.PI / 2 + 0.35;
+hevyRoot.add(hevyRing);
+
+scene.add(new THREE.AmbientLight(0x6d3fd1, 0.6));
+const sunLight = new THREE.PointLight(0xffd2a0, 3.2, 0, 0); // la estrella ilumina todo el sistema
+system.add(sunLight);
+
+/* ───────────── El centro: agujero negro (estilo Gargantua) ───────────── */
+const BH_R = 2.6;
+const DISK_IN = BH_R * 1.45, DISK_OUT = BH_R * 4.4;
+const bhGroup = new THREE.Group();
+system.add(bhGroup);
+const BH_NOISE = `
+  float bh_h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float bh_n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(bh_h(i), bh_h(i + vec2(1, 0)), f.x), mix(bh_h(i + vec2(0, 1)), bh_h(i + vec2(1, 1)), f.x), f.y); }
+  float bh_f(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * bh_n(p); p *= 2.1; a *= 0.5; } return v; }
+`;
+// Horizonte de eventos: negro puro, tapa lo que está detrás
+const horizon = new THREE.Mesh(new THREE.SphereGeometry(BH_R, 64, 48), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+bhGroup.add(horizon);
+// Disco de acreción: más caliente adentro, gira más rápido cerca del centro, un lado más brillante (Doppler)
+const diskMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uCam: { value: 0 } },
+  vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform float uTime, uCam; varying vec2 vP;
+    ${BH_NOISE}
+    void main(){
+      float r = length(vP); float a = atan(vP.y, vP.x);
+      float t = clamp((r - ${DISK_IN.toFixed(3)}) / ${(DISK_OUT - DISK_IN).toFixed(3)}, 0.0, 1.0);
+      float sw = a + uTime * (0.9 / (0.25 + t));
+      float n = bh_f(vec2(sw * 3.0, r * 1.6));
+      float streak = bh_f(vec2(sw * 9.0, r * 5.0));
+      vec3 hot = vec3(1.0, 0.96, 0.88), mid = vec3(1.0, 0.6, 0.22), cool = vec3(0.62, 0.16, 0.42);
+      vec3 col = mix(hot, mid, smoothstep(0.0, 0.35, t));
+      col = mix(col, cool, smoothstep(0.35, 1.0, t));
+      float inten = pow(1.0 - t, 1.5) * (0.45 + 0.8 * n + 0.35 * streak);
+      float dop = 0.5 + 0.8 * (0.5 + 0.5 * sin(a - uCam));
+      float alpha = clamp(inten * smoothstep(0.0, 0.03, t) * smoothstep(1.0, 0.7, t), 0.0, 1.0);
+      gl_FragColor = vec4(col * inten * dop * 1.7 * alpha, alpha);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
 });
+const disk = new THREE.Mesh(new THREE.RingGeometry(DISK_IN, DISK_OUT, 256, 4), diskMat);
+disk.rotation.x = -Math.PI / 2;
+bhGroup.add(disk);
+// Lente gravitacional: la parte de atrás del disco se ve doblada arriba y abajo del horizonte, más el anillo de fotones
+const lensMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform float uTime; varying vec2 vUv;
+    ${BH_NOISE}
+    void main(){
+      float S = ${(DISK_OUT * 0.75).toFixed(3)};
+      vec2 p = (vUv - 0.5) * 2.0 * S;
+      float r = length(p); float a = atan(p.y, p.x);
+      float R = ${BH_R.toFixed(3)};
+      float photon = exp(-pow((r - R * 1.06) / (R * 0.035), 2.0)) * 1.6;
+      float t = clamp((r - R * 1.12) / (R * 1.6), 0.0, 1.0);
+      float vert = 0.3 + 0.7 * pow(abs(sin(a)), 0.7);
+      float n = bh_f(vec2((a + uTime * 0.5) * 4.0, r * 1.4));
+      float lens = smoothstep(R * 1.08, R * 1.18, r) * pow(1.0 - t, 2.2) * vert * (0.55 + 0.6 * n);
+      vec3 col = mix(vec3(1.0, 0.93, 0.8), vec3(1.0, 0.55, 0.2), t);
+      float k = clamp(lens + photon, 0.0, 1.5);
+      gl_FragColor = vec4(col * k, clamp(k, 0.0, 1.0));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+});
+const lens = new THREE.Mesh(new THREE.PlaneGeometry(DISK_OUT * 1.5, DISK_OUT * 1.5), lensMat);
+bhGroup.add(lens);
+const bhGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,150,70,0.45)', 'rgba(255,110,40,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+bhGlow.scale.set(34, 34, 1);
+bhGroup.add(bhGlow);
 
 /* Etiquetas de texto en el espacio */
 function label(text, color, scale) {
@@ -275,6 +359,16 @@ system.add(sunLabel);
 const planetLabel = label('SPOTIFY', '#1ed760', 1.4);
 planetLabel.position.set(0, 3.6, 0);
 root.add(planetLabel);
+const hevyLabel = label('HEVY', '#7cc4ff', 1.4);
+hevyLabel.position.set(0, 3.4, 0);
+hevyRoot.add(hevyLabel);
+
+const PLANETS = {
+  spotify: { root, mesh: planet, label: planetLabel, radius: 2, unit: 'min', name: 'Spotify', sub: 'PLANETA 01 — SPOTIFY' },
+  hevy: { root: hevyRoot, mesh: hevyPlanet, label: hevyLabel, radius: 1.7, unit: 'kg', name: 'Hevy', sub: 'PLANETA 02 — HEVY' },
+};
+let active = 'spotify';
+const P = () => PLANETS[active];
 
 /* Órbitas: la de Spotify y dos vacías para los próximos planetas */
 function ring(radius, color, opacity, dashed) {
@@ -293,7 +387,7 @@ function ring(radius, color, opacity, dashed) {
   return line;
 }
 ring(ORBIT_R, 0x1ed760, 0.35, false);
-ring(31, 0xa855f7, 0.28, true);
+ring(HEVY_R, 0x4aa8ff, 0.35, false);
 ring(41, 0xa855f7, 0.2, true);
 
 /* ───────────── Datos → objetos 3D ───────────── */
@@ -304,7 +398,7 @@ let selected = null;
 
 function clearBars() {
   bars.forEach((b) => {
-    root.remove(b);
+    if (b.parent) b.parent.remove(b);
     b.geometry.dispose();
     b.material.dispose();
     const k = interactive.indexOf(b);
@@ -329,10 +423,10 @@ function buildBars(buckets) {
       new THREE.MeshStandardMaterial({ color: GREEN, emissive: GREEN, emissiveIntensity: 0.7, roughness: 0.4 }),
     );
     mesh.scale.y = h;
-    mesh.position.copy(dir).multiplyScalar(2.02 + h / 2);
+    mesh.position.copy(dir).multiplyScalar(P().radius + 0.02 + h / 2);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    mesh.userData = { kind: 'day', label: d.label, minutes: d.minutes };
-    root.add(mesh);
+    mesh.userData = { kind: 'day', label: d.label, minutes: d.minutes, unit: P().unit };
+    P().root.add(mesh);
     bars.push(mesh);
     interactive.push(mesh);
   });
@@ -506,7 +600,7 @@ function loadArtistImage(m, url) {
 
 function clearMoons() {
   moons.forEach((m) => {
-    root.remove(m.tilt);
+    if (m.tilt.parent) m.tilt.parent.remove(m.tilt);
     holoGroup.remove(m.holo);
     m.tilt.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
     m.holo.geometry.dispose();
@@ -552,7 +646,7 @@ function buildMoons(artists) {
     holo.visible = false;
     holoGroup.add(holo);
 
-    root.add(tilt);
+    P().root.add(tilt);
     const m = { tilt, spin, mesh, mat, halo, holo, size, speed: 0.38 / Math.sqrt(i + 1.4), name: a.name, hasPhoto: false, show: 0 };
     setPalette(m, defaultPalette(MOON_COLORS[i % MOON_COLORS.length]));
     moons.push(m);
@@ -562,7 +656,8 @@ function buildMoons(artists) {
 }
 
 /* ───────────── HUD ───────────── */
-let data = null;   // todo el JSON
+const dsets = {};  // JSON por planeta
+let data = null;   // el JSON del planeta activo
 let cur = null;    // el periodo que se está viendo
 let gran = 'week'; // week | month | year
 let tab = 'songs';
@@ -602,11 +697,30 @@ function row(rank, title, sub, value, pct, attrs = {}, img = null) {
   return li;
 }
 
+const kg = (n) => `${Math.round(n).toLocaleString('es-HN')} kg`;
+const moonList = (c) => (active === 'hevy'
+  ? c.topExercises.map((e) => ({ name: e.name, plays: e.sets, image: '' }))
+  : c.topArtists);
+const moonTab = () => (active === 'hevy' ? 'songs' : 'artists');
+
 function renderRank() {
   const list = $('rank-list');
   list.replaceChildren();
   if (!cur) return;
-  if (tab === 'songs') {
+  const hv = active === 'hevy';
+  if (tab === 'songs' && hv) {
+    const max = Math.max(1, ...cur.topExercises.map((e) => e.sets));
+    cur.topExercises.forEach((e, i) => {
+      const best = e.bestKg ? `${e.bestKg} kg × ${e.bestReps}` : `${e.bestReps} reps`;
+      const li = row(i + 1, e.name, `Mejor: ${best}`, `${e.sets} series`, e.sets / max, { 'data-artist': e.name });
+      if (e.name === selected) li.classList.add('sel');
+      li.addEventListener('click', () => selectArtist(e.name === selected ? null : e.name));
+      list.append(li);
+    });
+  } else if (tab === 'artists' && hv) {
+    const max = Math.max(1, ...cur.sessions.map((w) => w.volume));
+    cur.sessions.forEach((w, i) => list.append(row(i + 1, w.title, `${w.label} · ${w.minutes} min · ${w.sets} series`, kg(w.volume), w.volume / max)));
+  } else if (tab === 'songs') {
     const max = Math.max(1, ...cur.topSongs.map((x) => x.plays));
     cur.topSongs.forEach((x, i) => list.append(row(i + 1, x.name, x.artist, `${x.plays} rep.`, x.plays / max, {}, thumb(x.cover))));
   } else if (tab === 'artists') {
@@ -619,10 +733,13 @@ function renderRank() {
     });
   } else {
     const all = data.periods[gran].slice().reverse();
-    const max = Math.max(1, ...all.map((p) => p.minutes));
+    const val = (p) => (hv ? p.volume : p.minutes);
+    const max = Math.max(1, ...all.map(val));
     all.forEach((p, i) => {
-      const sub = p.topSong ? `${p.topSong.name} · ${p.topSong.plays} rep.` : '';
-      const li = row(i + 1, p.label, sub, `${p.minutes} min`, p.minutes / max, { 'data-artist': '' }, thumb(p.topSong && p.topSong.cover));
+      const sub = hv
+        ? `${p.workouts} entrenos · ${p.topExercise ? p.topExercise.name : ''}`
+        : (p.topSong ? `${p.topSong.name} · ${p.topSong.plays} rep.` : '');
+      const li = row(i + 1, p.label, sub, hv ? kg(p.volume) : `${p.minutes} min`, val(p) / max, { 'data-artist': '' }, hv ? null : thumb(p.topSong && p.topSong.cover));
       if (p.key === cur.key) li.classList.add('sel');
       li.addEventListener('click', () => selectPeriod(p.key));
       list.append(li);
@@ -632,6 +749,17 @@ function renderRank() {
 
 function renderFocus() {
   const box = $('focus');
+  if (active === 'hevy') {
+    const e = cur && selected ? cur.topExercises.find((x) => x.name === selected) : null;
+    box.hidden = !e;
+    if (!e) return;
+    $('focus-title').textContent = `${e.name} · ${e.sets} series`;
+    const ul = $('focus-list');
+    ul.replaceChildren();
+    [['Mejor serie', e.bestKg ? `${e.bestKg} kg × ${e.bestReps}` : `${e.bestReps} reps`], ['Reps totales', String(e.reps)], ['Volumen', kg(e.volume)], ['Entrenos', String(e.workouts)]]
+      .forEach(([k, v]) => { const li = el('li', 'sub noimg'); li.append(el('span', 't', k), el('span', 'p', v)); ul.append(li); });
+    return;
+  }
   const a = cur && selected ? cur.topArtists.find((x) => x.name === selected) : null;
   box.hidden = !a;
   if (!a) return;
@@ -649,7 +777,7 @@ function selectArtist(name) {
   selected = name;
   if (name && mode === 'system') setMode('planet');
   moons.forEach((m) => { m.mesh.userData.target = m.name === name ? 1.5 : 1; });
-  if (name && tab !== 'artists') setTab('artists'); else renderRank();
+  if (name && tab !== moonTab()) setTab(moonTab()); else renderRank();
   renderFocus();
 }
 
@@ -663,15 +791,79 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 function fillHud(d) {
   $('period-kind').textContent = KIND[gran];
   $('week-label').textContent = d.label;
-  countUp($('v-minutes'), d.minutes);
-  $('v-plays').textContent = String(d.plays);
-  $('v-artist').textContent = d.topArtist ? d.topArtist.name : '—';
-  $('v-song').textContent = d.topSong ? d.topSong.name : '—';
   const cov = $('v-song-cover');
   cov.replaceChildren();
-  if (d.topSong && d.topSong.cover) cov.append(thumb(d.topSong.cover));
-  $('v-song-artist').textContent = d.topSong ? d.topSong.artist : '';
+  if (active === 'hevy') {
+    $('k-minutes').textContent = 'Volumen (kg)';
+    $('k-plays').textContent = 'Entrenos';
+    $('k-artist').textContent = 'Ejercicio top';
+    $('k-song').textContent = 'Último entreno';
+    countUp($('v-minutes'), d.volume);
+    $('v-plays').textContent = String(d.workouts);
+    $('v-artist').textContent = d.topExercise ? d.topExercise.name : '—';
+    const w = d.sessions[0];
+    $('v-song').textContent = w ? w.title : '—';
+    $('v-song-artist').textContent = w ? `${w.label} · ${w.minutes} min · ${w.sets} series` : '';
+  } else {
+    $('k-minutes').textContent = 'Minutos escuchados';
+    $('k-plays').textContent = 'Reproducciones';
+    $('k-artist').textContent = 'Artista top';
+    $('k-song').textContent = 'Canción top';
+    countUp($('v-minutes'), d.minutes);
+    $('v-plays').textContent = String(d.plays);
+    $('v-artist').textContent = d.topArtist ? d.topArtist.name : '—';
+    $('v-song').textContent = d.topSong ? d.topSong.name : '—';
+    if (d.topSong && d.topSong.cover) cov.append(thumb(d.topSong.cover));
+    $('v-song-artist').textContent = d.topSong ? d.topSong.artist : '';
+  }
   renderRank();
+}
+
+function setTabLabels() {
+  const names = active === 'hevy' ? { songs: 'Ejercicios', artists: 'Entrenos', history: 'Historial' } : { songs: 'Canciones', artists: 'Artistas', history: 'Historial' };
+  document.querySelectorAll('.tabs button').forEach((b) => { b.textContent = names[b.dataset.tab]; });
+}
+
+// Alerta: si Hevy lleva más de 36 h sin subir datos, ofrecer el atajo del iPhone
+function updateAlert() {
+  const box = $('alert');
+  const h = dsets.hevy ? (Date.now() - Date.parse(dsets.hevy.uploadedAt)) / 3600000 : Infinity;
+  const show = mode === 'planet' && active === 'hevy' && h > 36;
+  box.hidden = !show;
+  if (!show) return;
+  const lw = dsets.hevy && dsets.hevy.lastWorkout;
+  const ago = h === Infinity ? 'nunca' : h < 48 ? 'ayer' : `hace ${Math.floor(h / 24)} días`;
+  $('alert-text').textContent = `Hevy sin actualizar · última subida ${ago}${lw ? ` · último entreno ${lw.date.slice(8)}/${lw.date.slice(5, 7)}` : ''}`;
+}
+
+function setCredit() {
+  const c = $('credit');
+  c.replaceChildren();
+  const a = el('a', null, active === 'hevy' ? 'Hevy' : 'Spotify');
+  a.href = active === 'hevy' ? 'https://www.hevyapp.com' : 'https://open.spotify.com';
+  a.target = '_blank';
+  a.rel = 'noopener';
+  let extra = '';
+  if (data && data.since) {
+    const s0 = new Date(`${data.since}T00:00:00Z`);
+    extra = ` · Historial desde la semana del ${s0.getUTCDate()} ${MES[s0.getUTCMonth()]} ${s0.getUTCFullYear()}`;
+  }
+  c.append('Datos de ', a, extra);
+}
+
+function enterPlanet(key) {
+  if (!dsets[key]) return;
+  if (active !== key || !cur) {
+    active = key;
+    data = dsets[key];
+    selected = null;
+    tab = 'songs';
+    setTabLabels();
+    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === 'songs')));
+    setGran(gran);
+    setCredit();
+  }
+  setMode('planet');
 }
 
 /* ───────────── Timeline ───────────── */
@@ -682,7 +874,8 @@ let slots = [];
 
 // Los periodos que muestra la barra: 12 semanas, 12 meses o 5 años hasta hoy
 function slotsFor(g) {
-  const today = new Date(`${data.today}T00:00:00Z`);
+  const L = new Date(Date.now() - 6 * 3600 * 1000);
+  const today = new Date(Date.UTC(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate()));
   const out = [];
   if (g === 'week') {
     const dow = (today.getUTCDay() + 6) % 7;
@@ -733,9 +926,9 @@ function selectPeriod(key) {
   const p = data.periods[gran].find((x) => x.key === key);
   if (!p || (cur && cur.key === key && cur.label === p.label)) return;
   cur = p;
-  if (selected && !cur.topArtists.slice(0, 5).some((a) => a.name === selected)) selected = null;
+  if (selected && !moonList(cur).slice(0, 5).some((a) => a.name === selected)) selected = null;
   buildBars(cur.buckets);
-  buildMoons(cur.topArtists);
+  buildMoons(moonList(cur));
   moons.forEach((m) => { m.mesh.userData.target = m.name === selected ? 1.5 : 1; });
   fillHud(cur);
   renderFocus();
@@ -805,7 +998,7 @@ function pick(clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects(mode === 'system' ? [planet] : interactive, false)[0];
+  const hit = raycaster.intersectObjects(mode === 'system' ? [planet, hevyPlanet] : interactive, false)[0];
   return hit ? hit.object : null;
 }
 
@@ -813,11 +1006,11 @@ function showTip(obj, x, y) {
   tip.replaceChildren();
   const u = obj.userData;
   if (u.kind === 'planet') {
-    tip.append(el('b', null, 'Planeta Spotify'), el('span', null, cur ? `${cur.minutes} min · ${cur.label} · toca para entrar` : 'toca para entrar'));
+    tip.append(el('b', null, `Planeta ${PLANETS[u.planet].name}`), el('span', null, 'toca para entrar'));
   } else if (u.kind === 'artist') {
-    tip.append(el('b', null, u.name), el('span', null, `${plural(u.plays, 'reproducción', 'reproducciones')} en este periodo`));
+    tip.append(el('b', null, u.name), el('span', null, active === 'hevy' ? `${plural(u.plays, 'serie', 'series')} en este periodo` : `${plural(u.plays, 'reproducción', 'reproducciones')} en este periodo`));
   } else {
-    tip.append(el('b', null, u.label), el('span', null, `${u.minutes} min`));
+    tip.append(el('b', null, u.label), el('span', null, u.unit === 'kg' ? kg(u.minutes) : `${u.minutes} min`));
   }
   tip.style.left = `${x}px`;
   tip.style.top = `${y}px`;
@@ -841,7 +1034,7 @@ canvas.addEventListener('pointermove', (e) => {
       system.rotation.y += vel.x;
       system.rotation.x = Math.max(-0.25, Math.min(0.6, system.rotation.x + vel.y));
     } else {
-      rotateByScreen(root, vel.x, vel.y);
+      rotateByScreen(P().root, vel.x, vel.y);
     }
     last = { x: e.clientX, y: e.clientY };
     tip.hidden = true;
@@ -857,7 +1050,7 @@ canvas.addEventListener('pointerup', (e) => {
   canvas.classList.remove('dragging');
   if (moved < 6) {
     const obj = pick(e.clientX, e.clientY);
-    if (obj && obj.userData.kind === 'planet') { tip.hidden = true; setMode('planet'); }
+    if (obj && obj.userData.kind === 'planet') { tip.hidden = true; enterPlanet(obj.userData.planet); }
     else if (obj && obj.userData.kind === 'artist') selectArtist(obj.userData.name === selected ? null : obj.userData.name);
     else if (obj) showTip(obj, e.clientX, e.clientY);
     else if (selected) selectArtist(null);
@@ -883,19 +1076,21 @@ const planetPos = new THREE.Vector3();
 function setMode(next) {
   mode = next;
   vel.x = vel.y = 0;
-  document.querySelectorAll('.mod[data-mode]').forEach((b) => {
-    const on = b.dataset.mode === next;
+  document.querySelectorAll('.mod[data-mode], .mod[data-planet]').forEach((b) => {
+    const on = b.dataset.mode ? next === 'system' : next === 'planet' && b.dataset.planet === active;
     b.classList.toggle('active', on);
     if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
   });
   document.body.classList.toggle('mode-system', next === 'system');
-  $('brand-sub').textContent = next === 'system' ? 'SISTEMA ALVARO' : 'PLANETA 01 — SPOTIFY';
+  $('brand-sub').textContent = next === 'system' ? 'SISTEMA ALVARO' : P().sub;
   const hint = $('hint');
   hint.classList.remove('gone');
-  hint.textContent = next === 'system' ? 'Toca el planeta Spotify para entrar' : 'Arrastra para girar · toca una luna o una barra';
+  hint.textContent = next === 'system' ? 'Toca un planeta para entrar' : 'Arrastra para girar · toca una luna o una barra';
   if (next === 'system' && selected) selectArtist(null);
+  updateAlert();
 }
-document.querySelectorAll('.mod[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('.mod[data-mode]').forEach((b) => b.addEventListener('click', () => setMode('system')));
+document.querySelectorAll('.mod[data-planet]').forEach((b) => b.addEventListener('click', () => enterPlanet(b.dataset.planet)));
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && mode === 'planet') setMode('system'); });
 setMode('system');
 
@@ -904,7 +1099,7 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   baseZ = camera.aspect < 0.8 ? 17 : camera.aspect < 1.2 ? 14.5 : 12;
-  sysDist = camera.aspect < 0.8 ? 96 : camera.aspect < 1.2 ? 80 : 62;
+  sysDist = camera.aspect < 0.8 ? 135 : camera.aspect < 1.2 ? 105 : 84;
   camera.updateProjectionMatrix();
   starsFar.material.uniforms.uSize.value = 2.4 * renderer.getPixelRatio();
   starsNear.material.uniforms.uSize.value = 4.2 * renderer.getPixelRatio();
@@ -923,11 +1118,17 @@ function frame() {
   elapsed += dt;
   const t = elapsed;
 
-  orbitPivot.rotation.y += dt * 0.035 * MOTION; // Spotify da la vuelta a la estrella
-  star.rotation.y += dt * 0.05 * MOTION;
-  coronas.forEach((c, i) => { const k = 1 + Math.sin(t * (0.8 + i * 0.3)) * 0.04 * MOTION; c.scale.set(c.userData.base * k, c.userData.base * k, 1); });
-  planetLabel.material.opacity += ((mode === 'system' ? 1 : 0) - planetLabel.material.opacity) * 0.08;
-  planetLabel.visible = mode === 'system';
+  orbitPivot.rotation.y += dt * 0.035 * MOTION; // Spotify da la vuelta al agujero negro
+  hevyPivot.rotation.y += dt * 0.022 * MOTION;  // Hevy, más lejos y más lento
+  hevyPlanet.rotation.y += dt * 0.09 * MOTION;
+  hevyAtmo.rotation.y = hevyPlanet.rotation.y;
+  diskMat.uniforms.uTime.value = t * MOTION;
+  lensMat.uniforms.uTime.value = t * MOTION;
+  system.getWorldQuaternion(_q).invert();
+  lens.quaternion.copy(_q).multiply(camera.quaternion); // la lente siempre de frente
+  _ax.copy(camera.position).applyQuaternion(_q);
+  diskMat.uniforms.uCam.value = Math.atan2(_ax.z, _ax.x);
+  [planetLabel, hevyLabel].forEach((l) => { l.visible = mode === 'system'; });
   sunLabel.material.opacity += ((mode === 'system' ? 1 : 0.25) - sunLabel.material.opacity) * 0.08;
   planet.rotation.y += dt * 0.07 * MOTION;
   bars.forEach((b) => { b.visible = mode === 'planet'; });
@@ -940,11 +1141,11 @@ function frame() {
 
   if (!dragging) {
     if (mode === 'system') system.rotation.y += vel.x; // inercia
-    else rotateByScreen(root, vel.x, vel.y);
+    else rotateByScreen(P().root, vel.x, vel.y);
     vel.x *= 0.94; vel.y *= 0.9;
-    rotateByScreen(root, dt * 0.025 * MOTION, 0);
+    rotateByScreen(P().root, dt * 0.025 * MOTION, 0);
   }
-  root.getWorldPosition(planetPos);
+  P().root.getWorldPosition(planetPos);
   if (mode === 'system') {
     const d = sysDist * sysZoom;
     want.set(mouse.x * 2 * MOTION, d * 0.42 - mouse.y * 2 * MOTION, d);
@@ -993,20 +1194,22 @@ document.addEventListener('visibilitychange', () => {
 /* ───────────── Arranque ───────────── */
 async function boot() {
   const status = $('status');
-  try {
-    const res = await fetch('./data/spotify.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    data = await res.json();
-  } catch (err) {
-    status.textContent = 'Sin señal: no pude cargar los datos de Spotify';
+  const load = async (f) => { try { const r = await fetch(`./data/${f}.json`, { cache: 'no-cache' }); return r.ok ? r.json() : null; } catch (e) { return null; } };
+  const [sp, hv] = await Promise.all([load('spotify'), load('hevy')]);
+  if (sp) dsets.spotify = sp;
+  if (hv) dsets.hevy = hv;
+  if (!sp && !hv) {
+    status.textContent = 'Sin señal: no pude cargar los datos';
     status.hidden = false;
-    console.error(err);
     frame();
     return;
   }
-  const since = data.since ? new Date(`${data.since}T00:00:00Z`) : null;
-  $('source').textContent = since ? `Historial desde la semana del ${since.getUTCDate()} ${MES[since.getUTCMonth()]} ${since.getUTCFullYear()}` : '';
+  active = sp ? 'spotify' : 'hevy';
+  data = dsets[active];
+  setTabLabels();
   setGran('week');
+  setCredit();
+  setMode('system');
   frame();
   window.__ready = true;
   window.__cc = { root, camera, system, THREE };

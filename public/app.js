@@ -1348,6 +1348,153 @@ document.addEventListener('visibilitychange', () => {
   else { lastT = performance.now(); frame(); }
 });
 
+
+/* ───────────── Cohetes: un astronauta viaja entre planetas contando un dato ───────────── */
+const ROCKET_SVG = `
+<svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+  <g class="flame"><path d="M44 96 Q60 128 76 96 Z" fill="#ffb347"/><path d="M50 96 Q60 116 70 96 Z" fill="#fff3b0"/></g>
+  <path d="M60 18 C80 32 84 60 80 94 L40 94 C36 60 40 32 60 18 Z" fill="#f4efff" stroke="#2a1458" stroke-width="3"/>
+  <path d="M40 74 L24 96 L42 92 Z" fill="#a855f7" stroke="#2a1458" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M80 74 L96 96 L78 92 Z" fill="#a855f7" stroke="#2a1458" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="60" cy="62" r="9" fill="#7cc4ff" stroke="#2a1458" stroke-width="3"/>
+  <path d="M60 18 C68 24 72 30 74 36 L46 36 C48 30 52 24 60 18 Z" fill="#e879f9" stroke="#2a1458" stroke-width="3" stroke-linejoin="round"/>
+  <g class="astro">
+    <path d="M47 40 Q44 50 38 54" stroke="#2a1458" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <path d="M47 40 Q44 50 38 54" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M54 40 Q55 50 50 56" stroke="#2a1458" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <path d="M54 40 Q55 50 50 56" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <rect x="40" y="22" width="22" height="20" rx="9" fill="#ffffff" stroke="#2a1458" stroke-width="3"/>
+    <path d="M60 28 Q72 22 76 14" stroke="#2a1458" stroke-width="7" stroke-linecap="round" fill="none" class="wave"/>
+    <path d="M60 28 Q72 22 76 14" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none" class="wave"/>
+    <circle cx="51" cy="12" r="11" fill="#ffffff" stroke="#2a1458" stroke-width="3"/>
+    <ellipse cx="53" cy="12" rx="7" ry="5.5" fill="#3b1d7a"/>
+    <ellipse cx="55.5" cy="10" rx="2.2" ry="1.4" fill="#ffffff" opacity=".8"/>
+  </g>
+</svg>`;
+
+const fmtK = (n) => Math.round(n).toLocaleString('en-US');
+const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
+
+function rocketFacts() {
+  const out = [];
+  const hv = dsets.hevy, sp = dsets.spotify;
+  if (hv && hv.periods) {
+    const yr = hv.periods.year[hv.periods.year.length - 1];
+    if (yr && yr.volume) {
+      out.push({ from: 'hevy', to: 'spotify', text: `You've lifted ${fmtK(yr.volume)} kg in ${yr.key}. That's about ${fmtK(yr.volume / 5000)} elephants. 🐘 They're impressed.` });
+      out.push({ from: 'hevy', to: 'spotify', text: `${yr.workouts} workouts in ${yr.key}: ${fmtK(yr.minutes / 60)} hours in the gym. That's ${fmt(yr.minutes / 1440)} full days of nonstop lifting. No wonder the rocket feels lighter. 🏋️` });
+    }
+    const wk = hv.periods.week, cur = wk[wk.length - 1], prev = wk[wk.length - 2];
+    if (cur && prev && prev.volume) {
+      const d = Math.round(((cur.volume - prev.volume) / prev.volume) * 100);
+      out.push({ from: 'hevy', to: 'spotify', text: d >= 0 ? `This week's volume is up ${d}% vs last week. Somebody's been eating their space food. 🚀` : `Volume is down ${-d}% vs last week. Recovery week? Even astronauts float sometimes. 🛰️` });
+    }
+    const ws = hv.workouts || [];
+    if (ws.length) {
+      const cnt = {};
+      ws.forEach((w) => w.ex.forEach((e) => { cnt[e.n] = (cnt[e.n] || 0) + e.s.length; }));
+      const fav = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+      if (fav) out.push({ from: 'hevy', to: 'spotify', text: `All-time favorite: ${fav[0]}, ${fmtK(fav[1])} sets. At this point it's a relationship. 💜` });
+      let best = null;
+      ws.forEach((w) => w.ex.forEach((e) => e.s.forEach((x) => { if (!best || x[0] > best.kg) best = { kg: x[0], reps: x[1], ex: e.n, date: w.label }; })));
+      if (best && best.kg) out.push({ from: 'hevy', to: 'spotify', text: `Heaviest set on record: ${fmt(best.kg)} kg × ${best.reps} on ${best.ex}. In zero gravity that's nothing. Down there? Respect.` });
+      const days = {};
+      ws.forEach((w) => { days[w.label.slice(0, 3)] = (days[w.label.slice(0, 3)] || 0) + 1; });
+      const EN = { Lun: 'Mondays', Mar: 'Tuesdays', 'Mié': 'Wednesdays', Jue: 'Thursdays', Vie: 'Fridays', 'Sáb': 'Saturdays', Dom: 'Sundays' };
+      const top = Object.entries(days).sort((a, b) => b[1] - a[1])[0];
+      if (top && EN[top[0]]) out.push({ from: 'hevy', to: 'spotify', text: `Your gym day of choice: ${EN[top[0]]} (${top[1]} workouts). Mission control has noted it.` });
+    }
+  }
+  if (sp && sp.periods) {
+    const cw = sp.periods.week[sp.periods.week.length - 1];
+    if (cw && cw.topArtist) out.push({ from: 'spotify', to: 'hevy', text: `${cw.topArtist.name} is your most played artist this week (${cw.topArtist.plays} plays). The whole crew knows the lyrics now. 🎧` });
+    if (cw && cw.topSong) out.push({ from: 'spotify', to: 'hevy', text: `"${cw.topSong.name}" on repeat: ${cw.topSong.plays} times this week. Still not tired of it? Me neither.` });
+    if (cw && cw.minutes) out.push({ from: 'spotify', to: 'hevy', text: `${fmtK(cw.minutes)} minutes of music this week. That's ${fmt(cw.minutes / 90)} rocket launches worth of soundtrack.` });
+  }
+  if (sp && hv && sp.periods && hv.periods) {
+    const sw = sp.periods.week[sp.periods.week.length - 1];
+    const hw = hv.periods.week.find((w) => sw && w.key === sw.key);
+    if (sw && hw && hw.workouts) out.push({ from: 'spotify', to: 'hevy', text: `Cross-check: ${hw.workouts} workouts and ${fmtK(sw.minutes)} min of music this week. That's ${fmtK(sw.minutes / hw.workouts)} minutes of soundtrack per workout. 🎶💪` });
+  }
+  return out;
+}
+
+const rocketEl = document.createElement('div');
+rocketEl.className = 'rocket';
+rocketEl.innerHTML = ROCKET_SVG;
+rocketEl.hidden = true;
+const bubble = document.createElement('div');
+bubble.className = 'bubble';
+bubble.hidden = true;
+document.body.append(rocketEl, bubble);
+
+let trip = null;
+let factIdx = 0;
+let factOrder = [];
+let nextTripAt = performance.now() + 6000;
+const _wp = new THREE.Vector3();
+function screenOf(obj) {
+  obj.getWorldPosition(_wp).project(camera);
+  const r = canvas.getBoundingClientRect();
+  return { x: r.left + ((_wp.x + 1) / 2) * r.width, y: r.top + ((1 - _wp.y) / 2) * r.height, behind: _wp.z > 1 };
+}
+const ROOT_OF = { spotify: root, hevy: hevyRoot };
+
+function launch() {
+  const facts = rocketFacts();
+  if (!facts.length) return;
+  if (!factOrder.length || factIdx >= factOrder.length) { factOrder = facts.map((_, i) => i).sort(() => Math.random() - 0.5); factIdx = 0; }
+  const f = facts[factOrder[factIdx++ % facts.length]] || facts[0];
+  const flip = Math.random() < 0.5;
+  trip = { from: flip ? f.to : f.from, to: flip ? f.from : f.to, text: f.text, t0: performance.now(), dur: 7000, pinned: false, said: false };
+  bubble.hidden = true;
+  rocketEl.hidden = false;
+}
+
+function rocketLoop(now) {
+  requestAnimationFrame(rocketLoop);
+  const show = mode === 'system' && !document.hidden;
+  if (!show) { rocketEl.hidden = true; bubble.hidden = true; if (trip && !trip.pinned) trip = null; return; }
+  if (!trip) { if (now > nextTripAt) launch(); return; }
+  const a = screenOf(ROOT_OF[trip.from]), b = screenOf(ROOT_OF[trip.to]);
+  let t = Math.min(1, (now - trip.t0) / trip.dur);
+  if (trip.pinned) t = trip.tPin;
+  const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  // Curva por arriba de los dos planetas
+  const cx = (a.x + b.x) / 2, cy = Math.min(a.y, b.y) - Math.max(90, Math.abs(a.x - b.x) * 0.35);
+  const x = (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * cx + e * e * b.x;
+  const y = (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * cy + e * e * b.y;
+  const dx = 2 * (1 - e) * (cx - a.x) + 2 * e * (b.x - cx), dy = 2 * (1 - e) * (cy - a.y) + 2 * e * (b.y - cy);
+  const ang = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+  const bob = Math.sin(now / 260) * 3 * MOTION;
+  rocketEl.style.transform = `translate(${x - 56}px, ${y - 56 + bob}px) rotate(${ang * 0.35}deg)`;
+  rocketEl.style.opacity = String(Math.min(1, t * 8, (1 - t) * 8 + (trip.pinned ? 1 : 0)));
+  // Habla a la mitad del viaje
+  if (t > 0.18 && !trip.said) { trip.said = true; bubble.textContent = trip.text; bubble.hidden = false; }
+  if (!bubble.hidden) {
+    const bw = bubble.offsetWidth || 240;
+    bubble.style.transform = `translate(${Math.max(8, Math.min(innerWidth - bw - 8, x - bw / 2))}px, ${Math.max(8, y - 64 - bubble.offsetHeight)}px)`;
+    if (t > 0.9 && !trip.pinned) bubble.classList.add('out'); else bubble.classList.remove('out');
+  }
+  if (t >= 1 && !trip.pinned) {
+    trip = null;
+    rocketEl.hidden = true;
+    bubble.hidden = true;
+    nextTripAt = now + 22000 + Math.random() * 10000;
+  }
+}
+// Tocar al astronauta lo detiene para leer con calma; otro toque lo deja seguir
+function togglePin() {
+  if (!trip) return;
+  if (trip.pinned) { trip.pinned = false; trip.t0 = performance.now() - trip.tPin * trip.dur; }
+  else { trip.pinned = true; trip.tPin = Math.min(1, (performance.now() - trip.t0) / trip.dur); trip.said = true; bubble.textContent = trip.text; bubble.hidden = false; }
+  bubble.classList.toggle('pinned', trip.pinned);
+}
+rocketEl.addEventListener('click', togglePin);
+bubble.addEventListener('click', togglePin);
+window.__launchRocket = () => { nextTripAt = 0; trip = null; };
+requestAnimationFrame(rocketLoop);
+
 /* ───────────── Arranque ───────────── */
 async function boot() {
   const status = $('status');

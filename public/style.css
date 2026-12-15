@@ -97,7 +97,20 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
 #tip span { color: var(--dim); }
 #status { position: fixed; inset: 0; display: grid; place-items: center; z-index: 6; font-family: var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--magenta); background: rgba(5, 2, 12, .7); text-align: center; padding: 24px; }
 
+/* Vista Sistema: sin detalles de Spotify */
+.panel { transition: opacity .45s ease, transform .45s ease; }
+.mode-system .panel { opacity: 0; pointer-events: none; }
+.mode-system .panel.left { transform: translateX(-24px); }
+.mode-system .panel.right { transform: translateX(24px); }
+
 @media (max-width: 860px) {
+  .mod { padding: 10px 12px; letter-spacing: .1em; white-space: nowrap; }
+  .modules { gap: 6px; }
+  .mode-system .panel { display: none; }
+  .mode-system #stage { height: 100vh; height: 100dvh; }
+  .mode-system .hint { top: auto; bottom: 120px; position: fixed; }
+  .mode-system .modules { position: fixed; bottom: 46px; left: 0; right: 0; }
+  .mode-system .credit { position: fixed; bottom: 8px; left: 0; right: 0; padding: 0; }
   #stage { height: 58vh; bottom: auto; }
   .brand { top: 14px; }
   .brand-mark { font-size: 12px; letter-spacing: .22em; white-space: nowrap; }
@@ -107,4 +120,4 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
   .hint { position: absolute; top: calc(58vh - 34px); bottom: auto; }
   .credit { position: static; padding: 6px 0 22px; }
 }
-@media (prefers-reduced-motion: reduce) { .hint { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hint, .panel { transition: none; } }

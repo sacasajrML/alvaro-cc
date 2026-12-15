@@ -113,85 +113,87 @@ const nebulas = [
   return sp;
 });
 
-/* ───────────── Planeta ───────────── */
+/* ───────────── Planeta Spotify: el logo hecho planeta ───────────── */
+// Arcos del logo de Spotify (mismo path del SVG oficial, viewBox 168×168)
+const SPOTIFY_PATH = 'm83.996 0.277c-46.249 0-83.743 37.493-83.743 83.742 0 46.251 37.494 83.741 83.743 83.741 46.254 0 83.744-37.49 83.744-83.741 0-46.246-37.49-83.738-83.745-83.738l0.001-0.004zm38.404 120.78c-1.5 2.46-4.72 3.24-7.18 1.73-19.662-12.01-44.414-14.73-73.564-8.07-2.809 0.64-5.609-1.12-6.249-3.93-0.643-2.81 1.11-5.61 3.926-6.25 31.9-7.291 59.263-4.15 81.337 9.34 2.46 1.51 3.24 4.72 1.73 7.18zm10.25-22.805c-1.89 3.075-5.91 4.045-8.98 2.155-22.51-13.839-56.823-17.846-83.448-9.764-3.453 1.043-7.1-0.903-8.148-4.35-1.04-3.453 0.907-7.093 4.354-8.143 30.413-9.228 68.222-4.758 94.072 11.127 3.07 1.89 4.04 5.91 2.15 8.976v-0.001zm0.88-23.744c-26.99-16.031-71.52-17.505-97.289-9.684-4.138 1.255-8.514-1.081-9.768-5.219-1.254-4.14 1.08-8.513 5.221-9.771 29.581-8.98 78.756-7.245 109.83 11.202 3.73 2.209 4.95 7.016 2.74 10.733-2.2 3.722-7.02 4.949-10.73 2.739z';
+
+function spotifyArcs(size) {
+  // Deja solo los arcos: disco oscuro menos el path (que es el círculo con los arcos recortados)
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const x = cv.getContext('2d');
+  const k = size / 168;
+  x.scale(k, k);
+  x.fillStyle = '#0c0418';
+  x.beginPath(); x.arc(84, 84, 83.9, 0, Math.PI * 2); x.fill();
+  x.globalCompositeOperation = 'destination-out';
+  x.fill(new Path2D(SPOTIFY_PATH));
+  return cv;
+}
+
 function planetTexture() {
-  const W = 1024, H = 512;
+  const W = 2048, H = 1024;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
-  const img = ctx.createImageData(W, H);
 
-  const hash = (x, y) => {
-    let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+  // Superficie verde con remolinos (ruido a baja resolución, luego escalado)
+  const w = 512, h = 256;
+  const small = document.createElement('canvas');
+  small.width = w; small.height = h;
+  const sctx = small.getContext('2d');
+  const img = sctx.createImageData(w, h);
+  const hash = (a, b) => {
+    let n = Math.imul(a, 374761393) + Math.imul(b, 668265263);
     n = Math.imul(n ^ (n >>> 13), 1274126177);
     return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
   };
-  const vnoise = (x, y, P) => {
-    const xi = Math.floor(x), yi = Math.floor(y);
-    const xf = x - xi, yf = y - yi;
+  const vnoise = (px, py, P) => {
+    const xi = Math.floor(px), yi = Math.floor(py), xf = px - xi, yf = py - yi;
     const x0 = ((xi % P) + P) % P, x1 = (x0 + 1) % P;
     const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
     const a = hash(x0, yi), b = hash(x1, yi), c = hash(x0, yi + 1), d = hash(x1, yi + 1);
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   };
-  const fbm = (x, y, P) => {
-    let v = 0, amp = 0.5;
-    for (let o = 0; o < 4; o++) { v += amp * vnoise(x, y, P); x *= 2; y *= 2; P *= 2; amp *= 0.5; }
-    return v;
-  };
-  const stops = [[0.07, 0.03, 0.16], [0.2, 0.08, 0.42], [0.38, 0.16, 0.74], [0.62, 0.33, 0.96], [0.92, 0.72, 1.0]];
-  const ramp = (t) => {
-    const f = Math.min(Math.max(t, 0), 0.9999) * (stops.length - 1);
-    const i = Math.floor(f), k = f - i;
-    return stops[i].map((c, j) => c + (stops[i + 1][j] - c) * k);
-  };
-  const green = [0.12, 0.84, 0.38];
-  const sm = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
-
-  for (let y = 0; y < H; y++) {
-    const lat = y / H;
-    const pole = 0.55 + 0.45 * Math.sin(lat * Math.PI);
-    for (let x = 0; x < W; x++) {
-      const u = x / W;
-      const warp = fbm(u * 6, lat * 3, 6);
-      const band = 0.5 + 0.5 * Math.sin(lat * Math.PI * 9 + warp * 5.5);
-      const grain = fbm(u * 16, lat * 8, 16);
-      const t = 0.5 * band + 0.5 * grain;
-      let [r, g, b] = ramp(t);
-      const gv = sm(0.9, 0.985, 0.5 + 0.5 * Math.sin(lat * Math.PI * 5 + warp * 7 + 1.3));
-      const m = gv * 0.55;
-      r += (green[0] - r) * m; g += (green[1] - g) * m; b += (green[2] - b) * m;
-      const i = (y * W + x) * 4;
-      img.data[i] = Math.min(255, r * pole * 255);
-      img.data[i + 1] = Math.min(255, g * pole * 255);
-      img.data[i + 2] = Math.min(255, b * pole * 255);
+  const fbm = (px, py, P) => { let v = 0, amp = 0.5; for (let o = 0; o < 4; o++) { v += amp * vnoise(px, py, P); px *= 2; py *= 2; P *= 2; amp *= 0.5; } return v; };
+  const dark = [0.03, 0.36, 0.17], mid = [0.12, 0.84, 0.38], light = [0.55, 0.97, 0.7];
+  for (let y = 0; y < h; y++) {
+    const lat = y / h;
+    const pole = 0.6 + 0.4 * Math.sin(lat * Math.PI);
+    for (let x = 0; x < w; x++) {
+      const warp = fbm((x / w) * 5, lat * 2.5, 5);
+      const t = 0.5 + 0.5 * Math.sin(lat * Math.PI * 7 + warp * 4.5) * 0.6 + (fbm((x / w) * 14, lat * 7, 14) - 0.5) * 0.7;
+      const c = t < 0.5 ? dark.map((d0, i) => d0 + (mid[i] - d0) * (t / 0.5)) : mid.map((m0, i) => m0 + (light[i] - m0) * ((t - 0.5) / 0.5) * 0.45);
+      const i = (y * w + x) * 4;
+      img.data[i] = Math.min(255, c[0] * pole * 255);
+      img.data[i + 1] = Math.min(255, c[1] * pole * 255);
+      img.data[i + 2] = Math.min(255, c[2] * pole * 255);
       img.data[i + 3] = 255;
     }
   }
-  ctx.putImageData(img, 0, 0);
+  sctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, 0, 0, W, H);
 
-  // Tormenta: un "ojo" verde-magenta
-  ctx.globalCompositeOperation = 'lighter';
-  const cx = W * 0.33, cy = H * 0.58;
-  const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, 58);
-  gr.addColorStop(0, 'rgba(30,215,96,0.55)');
-  gr.addColorStop(0.5, 'rgba(232,121,249,0.28)');
-  gr.addColorStop(1, 'rgba(232,121,249,0)');
-  ctx.save();
-  ctx.translate(cx, cy); ctx.scale(1.7, 1); ctx.translate(-cx, -cy);
-  ctx.fillStyle = gr;
-  ctx.fillRect(cx - 80, cy - 80, 160, 160);
-  ctx.restore();
+  // Los arcos del logo, a escala real en el ecuador (5.69 px por grado en ambos ejes), por los dos lados
+  const arcs = spotifyArcs(640);
+  [0.25, 0.75].forEach((u) => {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 18;
+    ctx.drawImage(arcs, u * W - 320, H / 2 - 320 - 20);
+    ctx.restore();
+  });
 
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
 const planet = new THREE.Mesh(
   new THREE.SphereGeometry(2, 96, 64),
-  new THREE.MeshStandardMaterial({ map: planetTexture(), roughness: 0.88, metalness: 0, emissive: 0x2a0f55, emissiveIntensity: 0.45 }),
+  new THREE.MeshStandardMaterial({ map: planetTexture(), roughness: 0.8, metalness: 0, emissive: 0x0b3a1c, emissiveIntensity: 0.5 }),
 );
 planet.userData = { kind: 'planet' };
 root.add(planet);
@@ -199,7 +201,7 @@ root.add(planet);
 const atmosphere = new THREE.Mesh(
   new THREE.SphereGeometry(2.16, 64, 48),
   new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(0xb36bff) } },
+    uniforms: { uColor: { value: new THREE.Color(0x3ef08a) } },
     vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `uniform vec3 uColor; varying vec3 vN; void main(){ float i = pow(clamp(0.74 - dot(vN, vec3(0.,0.,1.)), 0., 1.), 3.0); gl_FragColor = vec4(uColor, 1.0) * i * 1.8; }`,
     side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
@@ -541,6 +543,7 @@ function setMode(next) {
     b.classList.toggle('active', on);
     if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
   });
+  document.body.classList.toggle('mode-system', next === 'system');
   $('brand-sub').textContent = next === 'system' ? 'SISTEMA ALVARO' : 'PLANETA 01 — SPOTIFY';
   const hint = $('hint');
   hint.classList.remove('gone');
@@ -579,9 +582,10 @@ function frame() {
   star.rotation.y += dt * 0.05 * MOTION;
   coronas.forEach((c, i) => { const k = 1 + Math.sin(t * (0.8 + i * 0.3)) * 0.04 * MOTION; c.scale.set(c.userData.base * k, c.userData.base * k, 1); });
   planetLabel.material.opacity += ((mode === 'system' ? 1 : 0) - planetLabel.material.opacity) * 0.08;
-  planetLabel.visible = planetLabel.material.opacity > 0.03;
+  planetLabel.visible = mode === 'system';
   sunLabel.material.opacity += ((mode === 'system' ? 1 : 0.25) - sunLabel.material.opacity) * 0.08;
   planet.rotation.y += dt * 0.07 * MOTION;
+  bars.forEach((b) => { b.visible = mode === 'planet'; });
   atmosphere.rotation.y = planet.rotation.y;
   starsFar.rotation.y += dt * 0.004 * MOTION;
   starsNear.rotation.y -= dt * 0.007 * MOTION;

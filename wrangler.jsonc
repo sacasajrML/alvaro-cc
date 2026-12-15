@@ -1,6 +1,6 @@
 // Cloudflare: publica public/ como sitio estático (mismo patrón que metriclab-hq).
 {
-  "name": "alvaro-dashboard",
+  "name": "alvaro-cc",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./public" }
 }

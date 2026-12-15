@@ -1,4 +1,4 @@
-# Alvaro · Life Metrics
+# Alvaro CC
 
 Dashboard personal con tema espacial. Cada fuente de datos es un planeta; el primero es Spotify.
 

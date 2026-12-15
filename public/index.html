@@ -19,8 +19,25 @@
       <div class="brand-sub" id="brand-sub">SISTEMA ALVARO</div>
     </header>
 
+    <section class="timeline" aria-label="Línea de tiempo">
+      <div class="tl-head">
+        <div class="seg" role="tablist" aria-label="Escala de tiempo">
+          <button role="tab" data-gran="week" aria-selected="true">Semanas</button>
+          <button role="tab" data-gran="month" aria-selected="false">Meses</button>
+          <button role="tab" data-gran="year" aria-selected="false">Año</button>
+        </div>
+        <div class="tl-label" id="tl-label" aria-live="polite"></div>
+      </div>
+      <div class="tl-row">
+        <button class="tl-arrow" id="tl-prev" aria-label="Periodo anterior">‹</button>
+        <div class="tl-track" id="tl-track" role="slider" tabindex="0" aria-label="Arrastra para moverte en el tiempo"></div>
+        <button class="tl-arrow" id="tl-next" aria-label="Periodo siguiente">›</button>
+      </div>
+      <div class="tl-note" id="tl-note"></div>
+    </section>
+
     <section class="panel left" aria-label="Resumen de la semana">
-      <h2>Esta semana <small id="week-label">—</small></h2>
+      <h2><span id="period-kind">Semana</span> <small id="week-label">—</small></h2>
       <div class="cards">
         <div class="card"><div class="k">Minutos escuchados</div><div class="v big" id="v-minutes">—</div></div>
         <div class="card"><div class="k">Reproducciones</div><div class="v" id="v-plays">—</div></div>
@@ -37,7 +54,7 @@
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="true" data-tab="songs">Canciones</button>
         <button role="tab" aria-selected="false" data-tab="artists">Artistas</button>
-        <button role="tab" aria-selected="false" data-tab="weeks">Semanas</button>
+        <button role="tab" aria-selected="false" data-tab="history">Historial</button>
       </div>
       <ol class="rank" id="rank-list"></ol>
     </section>

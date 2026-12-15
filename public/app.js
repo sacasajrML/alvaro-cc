@@ -302,15 +302,30 @@ const moons = [];       // { pivot, spin, mesh, speed, name }
 const bars = [];
 let selected = null;
 
-function buildBars(byDay) {
-  const max = Math.max(1, ...byDay.map((d) => d.minutes));
-  byDay.forEach((d, i) => {
+function clearBars() {
+  bars.forEach((b) => {
+    root.remove(b);
+    b.geometry.dispose();
+    b.material.dispose();
+    const k = interactive.indexOf(b);
+    if (k >= 0) interactive.splice(k, 1);
+  });
+  bars.length = 0;
+}
+
+// Una barra por día (semana o mes) o por mes (año), alrededor del ecuador
+function buildBars(buckets) {
+  clearBars();
+  const n = buckets.length;
+  const max = Math.max(1, ...buckets.map((d) => d.minutes));
+  const w = n > 12 ? 0.08 : n > 7 ? 0.12 : 0.17;
+  buckets.forEach((d, i) => {
     if (!d.minutes) return;
-    const a = (i / 7) * Math.PI * 2 + 0.3;
+    const a = (i / n) * Math.PI * 2 + 0.3;
     const h = 0.12 + (d.minutes / max) * 1.25;
     const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.17, 1, 0.17),
+      new THREE.BoxGeometry(w, 1, w),
       new THREE.MeshStandardMaterial({ color: GREEN, emissive: GREEN, emissiveIntensity: 0.7, roughness: 0.4 }),
     );
     mesh.scale.y = h;
@@ -448,26 +463,59 @@ function paletteFromImage(img) {
     });
 }
 
+const imageCache = new Map(); // url → Promise<{ palette, tex } | null>
+function getImage(url) {
+  if (!imageCache.has(url)) {
+    imageCache.set(url, new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const palette = paletteFromImage(img);
+          const tex = new THREE.Texture(img);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.needsUpdate = true;
+          resolve({ palette, tex });
+        } catch (err) {
+          console.warn('Sin colores de la foto (CORS):', err.message);
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    }));
+  }
+  return imageCache.get(url);
+}
+
 function loadArtistImage(m, url) {
   if (!url) return;
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    try { setPalette(m, paletteFromImage(img)); } catch (err) { console.warn('Sin colores de la foto (CORS):', err.message); return; }
-    const tex = new THREE.Texture(img);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    m.holo.material.uniforms.uTex.value = tex;
+  getImage(url).then((r) => {
+    if (!r || !moons.includes(m)) return;
+    setPalette(m, r.palette);
+    m.holo.material.uniforms.uTex.value = r.tex;
     m.hasPhoto = true;
-  };
-  img.onerror = () => console.warn('No cargó la foto de', m.name);
-  img.src = url;
+  });
+}
+
+function clearMoons() {
+  moons.forEach((m) => {
+    root.remove(m.tilt);
+    holoGroup.remove(m.holo);
+    m.tilt.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    m.holo.geometry.dispose();
+    m.holo.material.dispose();
+    const k = interactive.indexOf(m.mesh);
+    if (k >= 0) interactive.splice(k, 1);
+  });
+  moons.length = 0;
 }
 
 const holoGroup = new THREE.Group();
 scene.add(holoGroup);
 
 function buildMoons(artists) {
+  clearMoons();
   artists.slice(0, 5).forEach((a, i) => {
     const radius = 3.5 + i * 0.85;
     const tilt = new THREE.Group();
@@ -499,7 +547,7 @@ function buildMoons(artists) {
     holoGroup.add(holo);
 
     root.add(tilt);
-    const m = { spin, mesh, mat, halo, holo, size, speed: 0.38 / Math.sqrt(i + 1.4), name: a.name, hasPhoto: false, show: 0 };
+    const m = { tilt, spin, mesh, mat, halo, holo, size, speed: 0.38 / Math.sqrt(i + 1.4), name: a.name, hasPhoto: false, show: 0 };
     setPalette(m, defaultPalette(MOON_COLORS[i % MOON_COLORS.length]));
     moons.push(m);
     interactive.push(mesh);
@@ -508,8 +556,11 @@ function buildMoons(artists) {
 }
 
 /* ───────────── HUD ───────────── */
-let data = null;
+let data = null;   // todo el JSON
+let cur = null;    // el periodo que se está viendo
+let gran = 'week'; // week | month | year
 let tab = 'songs';
+const KIND = { week: 'Semana', month: 'Mes', year: 'Año' };
 
 function countUp(node, to) {
   if (!MOTION) { node.textContent = String(to); return; }
@@ -548,27 +599,34 @@ function row(rank, title, sub, value, pct, attrs = {}, img = null) {
 function renderRank() {
   const list = $('rank-list');
   list.replaceChildren();
-  if (!data) return;
+  if (!cur) return;
   if (tab === 'songs') {
-    const max = Math.max(1, ...data.topSongs.map((s) => s.plays));
-    data.topSongs.forEach((s, i) => list.append(row(i + 1, s.name, s.artist, `${s.plays} rep.`, s.plays / max, {}, thumb(s.cover))));
+    const max = Math.max(1, ...cur.topSongs.map((x) => x.plays));
+    cur.topSongs.forEach((x, i) => list.append(row(i + 1, x.name, x.artist, `${x.plays} rep.`, x.plays / max, {}, thumb(x.cover))));
   } else if (tab === 'artists') {
-    const max = Math.max(1, ...data.topArtists.map((a) => a.plays));
-    data.topArtists.forEach((a, i) => {
+    const max = Math.max(1, ...cur.topArtists.map((a) => a.plays));
+    cur.topArtists.forEach((a, i) => {
       const li = row(i + 1, a.name, null, `${a.plays} rep.`, a.plays / max, { 'data-artist': a.name }, thumb(a.image, true));
       if (a.name === selected) li.classList.add('sel');
       li.addEventListener('click', () => selectArtist(a.name === selected ? null : a.name));
       list.append(li);
     });
   } else {
-    if (!data.pastWeeks.length) list.append(el('li', null, 'Aún no hay semanas anteriores registradas.'));
-    data.pastWeeks.forEach((w, i) => list.append(row(i + 1, w.label, `${w.topSong.name} · ${plural(w.topSong.plays, 'rep.', 'rep.')}`, `${w.minutes} min`, null)));
+    const all = data.periods[gran].slice().reverse();
+    const max = Math.max(1, ...all.map((p) => p.minutes));
+    all.forEach((p, i) => {
+      const sub = p.topSong ? `${p.topSong.name} · ${p.topSong.plays} rep.` : '';
+      const li = row(i + 1, p.label, sub, `${p.minutes} min`, p.minutes / max, { 'data-artist': '' }, thumb(p.topSong && p.topSong.cover));
+      if (p.key === cur.key) li.classList.add('sel');
+      li.addEventListener('click', () => selectPeriod(p.key));
+      list.append(li);
+    });
   }
 }
 
 function renderFocus() {
   const box = $('focus');
-  const a = data && selected ? data.topArtists.find((x) => x.name === selected) : null;
+  const a = cur && selected ? cur.topArtists.find((x) => x.name === selected) : null;
   box.hidden = !a;
   if (!a) return;
   $('focus-title').textContent = `${a.name} · ${a.plays} rep.`;
@@ -597,7 +655,8 @@ function setTab(next) {
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
 function fillHud(d) {
-  $('week-label').textContent = d.weekLabel;
+  $('period-kind').textContent = KIND[gran];
+  $('week-label').textContent = d.label;
   countUp($('v-minutes'), d.minutes);
   $('v-plays').textContent = String(d.plays);
   $('v-artist').textContent = d.topArtist ? d.topArtist.name : '—';
@@ -606,8 +665,112 @@ function fillHud(d) {
   cov.replaceChildren();
   if (d.topSong && d.topSong.cover) cov.append(thumb(d.topSong.cover));
   $('v-song-artist').textContent = d.topSong ? d.topSong.artist : '';
-  $('source').textContent = d.source || '';
   renderRank();
+}
+
+/* ───────────── Timeline ───────────── */
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const pad2 = (n) => String(n).padStart(2, '0');
+const isoUTC = (d) => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+let slots = [];
+
+// Los periodos que muestra la barra: 12 semanas, 12 meses o 5 años hasta hoy
+function slotsFor(g) {
+  const today = new Date(`${data.today}T00:00:00Z`);
+  const out = [];
+  if (g === 'week') {
+    const dow = (today.getUTCDay() + 6) % 7;
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - dow - i * 7));
+      out.push({ key: isoUTC(d), short: `${d.getUTCDate()} ${MES[d.getUTCMonth()]}` });
+    }
+  } else if (g === 'month') {
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
+      out.push({ key: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`, short: d.getUTCMonth() === 0 ? String(d.getUTCFullYear()) : MES[d.getUTCMonth()] });
+    }
+  } else {
+    for (let i = 4; i >= 0; i--) { const y = today.getUTCFullYear() - i; out.push({ key: String(y), short: String(y) }); }
+  }
+  const have = new Set(data.periods[g].map((p) => p.key));
+  out.forEach((x) => { x.locked = !have.has(x.key); });
+  return out;
+}
+
+const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none"/></svg>';
+
+function renderTimeline() {
+  slots = slotsFor(gran);
+  const track = $('tl-track');
+  track.replaceChildren();
+  slots.forEach((x, i) => {
+    const b = el('div', `slot${x.locked ? ' locked' : ''}${cur && x.key === cur.key ? ' sel' : ''}`);
+    b.dataset.i = String(i);
+    b.title = x.locked ? 'Sin datos todavía' : x.short;
+    const mark = el('span', 'mark');
+    if (x.locked) mark.innerHTML = LOCK_SVG; else mark.append(el('i'));
+    b.append(mark, el('span', 'lbl', x.short));
+    track.append(b);
+  });
+  const i = slots.findIndex((x) => cur && x.key === cur.key);
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', String(slots.length - 1));
+  track.setAttribute('aria-valuenow', String(i));
+  track.setAttribute('aria-valuetext', cur ? cur.label : '');
+  $('tl-label').textContent = cur ? cur.label : '';
+  const open = slots.filter((x) => !x.locked).length;
+  $('tl-note').textContent = open < slots.length ? `${slots.length - open} bloqueados · se abren conforme se llena el historial` : '';
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.gran === gran)));
+}
+
+function selectPeriod(key) {
+  const p = data.periods[gran].find((x) => x.key === key);
+  if (!p || (cur && cur.key === key && cur.label === p.label)) return;
+  cur = p;
+  if (selected && !cur.topArtists.slice(0, 5).some((a) => a.name === selected)) selected = null;
+  buildBars(cur.buckets);
+  buildMoons(cur.topArtists);
+  moons.forEach((m) => { m.mesh.userData.target = m.name === selected ? 1.5 : 1; });
+  fillHud(cur);
+  renderFocus();
+  renderTimeline();
+}
+
+function setGran(g) {
+  gran = g;
+  cur = null;
+  const list = data.periods[g];
+  if (list.length) selectPeriod(list[list.length - 1].key);
+}
+
+function stepPeriod(dir) {
+  let i = slots.findIndex((x) => cur && x.key === cur.key);
+  for (i += dir; i >= 0 && i < slots.length; i += dir) {
+    if (!slots[i].locked) { selectPeriod(slots[i].key); return; }
+  }
+}
+
+function slotAt(clientX) {
+  const r = $('tl-track').getBoundingClientRect();
+  return Math.max(0, Math.min(slots.length - 1, Math.floor(((clientX - r.left) / r.width) * slots.length)));
+}
+
+{
+  const track = $('tl-track');
+  let scrub = false;
+  const go = (e) => { const x = slots[slotAt(e.clientX)]; if (x && !x.locked) selectPeriod(x.key); };
+  track.addEventListener('pointerdown', (e) => { scrub = true; track.setPointerCapture(e.pointerId); track.classList.add('scrub'); go(e); });
+  track.addEventListener('pointermove', (e) => { if (scrub) go(e); });
+  const end = () => { scrub = false; track.classList.remove('scrub'); };
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', end);
+  track.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); stepPeriod(-1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepPeriod(1); }
+  });
+  $('tl-prev').addEventListener('click', () => stepPeriod(-1));
+  $('tl-next').addEventListener('click', () => stepPeriod(1));
+  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setGran(b.dataset.gran)));
 }
 
 /* ───────────── Interacción ───────────── */
@@ -633,9 +796,9 @@ function showTip(obj, x, y) {
   tip.replaceChildren();
   const u = obj.userData;
   if (u.kind === 'planet') {
-    tip.append(el('b', null, 'Planeta Spotify'), el('span', null, data ? `${data.minutes} min esta semana · toca para entrar` : 'toca para entrar'));
+    tip.append(el('b', null, 'Planeta Spotify'), el('span', null, cur ? `${cur.minutes} min · ${cur.label} · toca para entrar` : 'toca para entrar'));
   } else if (u.kind === 'artist') {
-    tip.append(el('b', null, u.name), el('span', null, `${plural(u.plays, 'reproducción', 'reproducciones')} esta semana`));
+    tip.append(el('b', null, u.name), el('span', null, `${plural(u.plays, 'reproducción', 'reproducciones')} en este periodo`));
   } else {
     tip.append(el('b', null, u.label), el('span', null, `${u.minutes} min`));
   }
@@ -820,9 +983,9 @@ async function boot() {
     frame();
     return;
   }
-  buildBars(data.byDay);
-  buildMoons(data.topArtists);
-  fillHud(data);
+  const since = data.since ? new Date(`${data.since}T00:00:00Z`) : null;
+  $('source').textContent = since ? `Historial desde la semana del ${since.getUTCDate()} ${MES[since.getUTCMonth()]} ${since.getUTCFullYear()}` : '';
+  setGran('week');
   frame();
   window.__ready = true;
 }

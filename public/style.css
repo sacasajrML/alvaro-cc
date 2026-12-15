@@ -20,7 +20,7 @@ body { background: radial-gradient(ellipse at 50% 38%, #2a0f55 0%, var(--bg1) 42
 #c.dragging { cursor: grabbing; }
 #c.pointing { cursor: pointer; }
 
-.hud { position: relative; z-index: 1; pointer-events: none; }
+.hud { position: relative; z-index: 1; pointer-events: none; display: flow-root; }
 .hud > * { pointer-events: auto; }
 
 .brand { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; }
@@ -106,6 +106,46 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
 #tip span { color: var(--dim); }
 #status { position: fixed; inset: 0; display: grid; place-items: center; z-index: 6; font-family: var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--magenta); background: rgba(5, 2, 12, .7); text-align: center; padding: 24px; }
 
+
+/* Timeline */
+.timeline {
+  position: fixed; top: 66px; left: 50%; transform: translateX(-50%);
+  width: min(620px, calc(100vw - 740px)); padding: 10px 12px 8px;
+  background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.tl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.seg { display: flex; gap: 4px; }
+.seg button {
+  padding: 6px 10px; font: 600 10px var(--mono); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--dim); background: transparent; border: 1px solid rgba(168, 85, 247, .25); cursor: pointer;
+}
+.seg button[aria-selected="true"] { color: var(--text); border-color: var(--green); background: rgba(30, 215, 96, .12); }
+.seg button:focus-visible, .tl-arrow:focus-visible, .tl-track:focus-visible { outline: 2px solid var(--magenta); outline-offset: 2px; }
+.tl-label { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: var(--green); }
+.tl-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; gap: 6px; align-items: center; margin-top: 8px; }
+.tl-arrow { height: 36px; font: 600 18px var(--mono); color: var(--text); background: rgba(168, 85, 247, .14); border: 1px solid rgba(168, 85, 247, .3); cursor: pointer; }
+.tl-track {
+  position: relative; display: flex; height: 40px; cursor: ew-resize; touch-action: none; user-select: none;
+  background: linear-gradient(transparent 13px, rgba(168, 85, 247, .45) 13px, rgba(168, 85, 247, .45) 14px, transparent 14px);
+}
+.slot { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.slot .mark { height: 27px; display: grid; place-items: center; }
+.slot .mark i { width: 8px; height: 8px; border-radius: 50%; background: var(--violet); box-shadow: 0 0 8px var(--violet); transition: transform .2s; }
+.slot .mark svg { width: 11px; height: 11px; fill: rgba(154, 139, 189, .45); stroke: rgba(154, 139, 189, .7); stroke-width: 1.4; }
+.slot .lbl { font-family: var(--mono); font-size: 9px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: clip; max-width: 100%; }
+.slot.locked { cursor: not-allowed; }
+.slot.locked .lbl { opacity: .45; }
+.slot.sel .mark i { transform: scale(1.9); background: var(--green); box-shadow: 0 0 14px var(--green), 0 0 0 4px rgba(30, 215, 96, .18); }
+.slot.sel .lbl { color: var(--text); }
+.tl-track.scrub .slot.sel .mark i { transform: scale(2.3); }
+.tl-note { margin-top: 4px; font-size: 10px; color: var(--dim); text-align: center; min-height: 12px; }
+
+@media (max-width: 1180px) and (min-width: 861px) {
+  .timeline { width: min(620px, calc(100vw - 48px)); }
+  .panel { top: 200px; }
+}
+
 /* Vista Sistema: sin detalles de Spotify */
 .panel { transition: opacity .45s ease, transform .45s ease; }
 .mode-system .panel { opacity: 0; pointer-events: none; }
@@ -113,6 +153,8 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
 .mode-system .panel.right { transform: translateX(24px); }
 
 @media (max-width: 860px) {
+  .timeline { position: absolute; top: 60px; left: 10px; right: 10px; width: auto; transform: none; }
+  .slot .lbl { font-size: 8px; }
   .mod { padding: 10px 12px; letter-spacing: .1em; white-space: nowrap; }
   .modules { gap: 6px; }
   .mode-system .panel { display: none; }

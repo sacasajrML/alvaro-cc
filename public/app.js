@@ -786,6 +786,17 @@ let last = { x: 0, y: 0 };
 let vel = { x: 0, y: 0 };
 const mouse = { x: 0, y: 0 };
 
+// Gira un objeto según la pantalla: horizontal = eje vertical del mundo, vertical = eje "derecha" de la cámara.
+// Así el contenido sigue al dedo sin importar en qué punto de la órbita va el planeta.
+const _q = new THREE.Quaternion();
+const _qa = new THREE.Quaternion();
+const _ax = new THREE.Vector3();
+function rotateByScreen(obj, ax, ay) {
+  obj.parent.getWorldQuaternion(_q).invert();
+  if (ax) { _ax.set(0, 1, 0).applyQuaternion(_q); obj.quaternion.premultiply(_qa.setFromAxisAngle(_ax, ax)); }
+  if (ay) { _ax.set(1, 0, 0).applyQuaternion(camera.quaternion).applyQuaternion(_q); obj.quaternion.premultiply(_qa.setFromAxisAngle(_ax, ay)); }
+}
+
 function pick(clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -821,10 +832,13 @@ canvas.addEventListener('pointermove', (e) => {
   if (dragging) {
     const dx = e.clientX - last.x, dy = e.clientY - last.y;
     moved += Math.abs(dx) + Math.abs(dy);
-    vel.x = dx * 0.005; vel.y = -dy * 0.003;
-    const target = mode === 'system' ? system : root;
-    target.rotation.y += vel.x;
-    target.rotation.x = Math.max(mode === 'system' ? -0.25 : -0.7, Math.min(mode === 'system' ? 0.6 : 0.7, target.rotation.x + vel.y));
+    vel.x = dx * 0.005; vel.y = dy * 0.004;
+    if (mode === 'system') {
+      system.rotation.y += vel.x;
+      system.rotation.x = Math.max(-0.25, Math.min(0.6, system.rotation.x + vel.y));
+    } else {
+      rotateByScreen(root, vel.x, vel.y);
+    }
     last = { x: e.clientX, y: e.clientY };
     tip.hidden = true;
     $('hint').classList.add('gone');
@@ -921,9 +935,10 @@ function frame() {
   nebulas.forEach((n, i) => { n.material.opacity += Math.sin(t * 0.2 + i) * 0.0004 * MOTION; });
 
   if (!dragging) {
-    (mode === 'system' ? system : root).rotation.y += vel.x; // inercia
+    if (mode === 'system') system.rotation.y += vel.x; // inercia
+    else rotateByScreen(root, vel.x, vel.y);
     vel.x *= 0.94; vel.y *= 0.9;
-    root.rotation.y += dt * 0.025 * MOTION;
+    rotateByScreen(root, dt * 0.025 * MOTION, 0);
   }
   root.getWorldPosition(planetPos);
   if (mode === 'system') {
@@ -990,5 +1005,6 @@ async function boot() {
   setGran('week');
   frame();
   window.__ready = true;
+  window.__cc = { root, camera, system, THREE };
 }
 boot();

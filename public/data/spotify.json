@@ -1,0 +1,255 @@
+{
+  "updated": "2026-12-15T00:54:55Z",
+  "source": "Últimas 50 reproducciones (demo)",
+  "weekLabel": "14 dic – 20 dic",
+  "minutes": 132,
+  "plays": 32,
+  "topArtist": {
+    "name": "Miley Cyrus",
+    "plays": 5,
+    "songs": [
+      {
+        "name": "Bass Persuades",
+        "plays": 2
+      },
+      {
+        "name": "Mother's Daughter",
+        "plays": 1
+      },
+      {
+        "name": "Plastic Hearts",
+        "plays": 1
+      },
+      {
+        "name": "Prisoner (feat. Dua Lipa)",
+        "plays": 1
+      }
+    ]
+  },
+  "topSong": {
+    "name": "Bass Persuades",
+    "artist": "Miley Cyrus",
+    "plays": 2
+  },
+  "topSongs": [
+    {
+      "name": "Bass Persuades",
+      "artist": "Miley Cyrus",
+      "plays": 2
+    },
+    {
+      "name": "Come Undone",
+      "artist": "Duran Duran",
+      "plays": 2
+    },
+    {
+      "name": "Something red",
+      "artist": "Colin Stetson",
+      "plays": 2
+    },
+    {
+      "name": "World Map - In Lumière's Name",
+      "artist": "Lorien Testard",
+      "plays": 2
+    },
+    {
+      "name": "505",
+      "artist": "Arctic Monkeys",
+      "plays": 1
+    },
+    {
+      "name": "Aerials",
+      "artist": "System Of A Down",
+      "plays": 1
+    },
+    {
+      "name": "Beat It",
+      "artist": "Michael Jackson",
+      "plays": 1
+    },
+    {
+      "name": "Big Girls Cry",
+      "artist": "Sia",
+      "plays": 1
+    },
+    {
+      "name": "Carry Out (Featuring Justin Timberlake)",
+      "artist": "Timbaland",
+      "plays": 1
+    },
+    {
+      "name": "Decode",
+      "artist": "Paramore",
+      "plays": 1
+    }
+  ],
+  "topArtists": [
+    {
+      "name": "Miley Cyrus",
+      "plays": 5,
+      "songs": [
+        {
+          "name": "Bass Persuades",
+          "plays": 2
+        },
+        {
+          "name": "Mother's Daughter",
+          "plays": 1
+        },
+        {
+          "name": "Plastic Hearts",
+          "plays": 1
+        },
+        {
+          "name": "Prisoner (feat. Dua Lipa)",
+          "plays": 1
+        }
+      ]
+    },
+    {
+      "name": "Duran Duran",
+      "plays": 2,
+      "songs": [
+        {
+          "name": "Come Undone",
+          "plays": 2
+        }
+      ]
+    },
+    {
+      "name": "Dua Lipa",
+      "plays": 2,
+      "songs": [
+        {
+          "name": "Houdini",
+          "plays": 1
+        },
+        {
+          "name": "Physical",
+          "plays": 1
+        }
+      ]
+    },
+    {
+      "name": "Michael Jackson",
+      "plays": 2,
+      "songs": [
+        {
+          "name": "Beat It",
+          "plays": 1
+        },
+        {
+          "name": "Off the Wall",
+          "plays": 1
+        }
+      ]
+    },
+    {
+      "name": "Lorien Testard",
+      "plays": 2,
+      "songs": [
+        {
+          "name": "World Map - In Lumière's Name",
+          "plays": 2
+        }
+      ]
+    },
+    {
+      "name": "Colin Stetson",
+      "plays": 2,
+      "songs": [
+        {
+          "name": "Something red",
+          "plays": 2
+        }
+      ]
+    },
+    {
+      "name": "Thirty Seconds To Mars",
+      "plays": 1,
+      "songs": [
+        {
+          "name": "The Kill",
+          "plays": 1
+        }
+      ]
+    },
+    {
+      "name": "Linkin Park",
+      "plays": 1,
+      "songs": [
+        {
+          "name": "In the End",
+          "plays": 1
+        }
+      ]
+    },
+    {
+      "name": "Empire Of The Sun",
+      "plays": 1,
+      "songs": [
+        {
+          "name": "We Are The People",
+          "plays": 1
+        }
+      ]
+    },
+    {
+      "name": "Sia",
+      "plays": 1,
+      "songs": [
+        {
+          "name": "Big Girls Cry",
+          "plays": 1
+        }
+      ]
+    }
+  ],
+  "byDay": [
+    {
+      "day": "L",
+      "label": "Lunes",
+      "minutes": 132
+    },
+    {
+      "day": "M",
+      "label": "Martes",
+      "minutes": 0
+    },
+    {
+      "day": "X",
+      "label": "Miércoles",
+      "minutes": 0
+    },
+    {
+      "day": "J",
+      "label": "Jueves",
+      "minutes": 0
+    },
+    {
+      "day": "V",
+      "label": "Viernes",
+      "minutes": 0
+    },
+    {
+      "day": "S",
+      "label": "Sábado",
+      "minutes": 0
+    },
+    {
+      "day": "D",
+      "label": "Domingo",
+      "minutes": 0
+    }
+  ],
+  "pastWeeks": [
+    {
+      "label": "7 dic – 13 dic",
+      "minutes": 71,
+      "topSong": {
+        "name": "How High",
+        "plays": 2
+      }
+    }
+  ]
+}

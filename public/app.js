@@ -323,6 +323,150 @@ function buildBars(byDay) {
   });
 }
 
+/* Lunas = artistas top. La luna se pinta con remolinos de los 3 colores de la foto;
+   la foto flota encima como holograma. */
+const NOISE_GLSL = `
+  float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float n3(vec3 x){
+    vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }
+  float fbm3(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * n3(p); p *= 2.03; a *= 0.5; } return v; }
+`;
+
+function moonMaterial(seed) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uC1: { value: new THREE.Color() }, uC2: { value: new THREE.Color() }, uC3: { value: new THREE.Color() },
+      uTime: { value: 0 }, uSun: { value: new THREE.Vector3() }, uSel: { value: 0 }, uSeed: { value: seed },
+    },
+    vertexShader: `
+      varying vec3 vP; varying vec3 vN; varying vec3 vW;
+      void main(){
+        vP = position;
+        vN = normalize(mat3(modelMatrix) * normal);
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      uniform vec3 uC1, uC2, uC3, uSun; uniform float uTime, uSel, uSeed;
+      varying vec3 vP; varying vec3 vN; varying vec3 vW;
+      ${NOISE_GLSL}
+      void main(){
+        vec3 p = normalize(vP) * 2.4 + uSeed * 7.0;
+        vec3 q = vec3(fbm3(p + vec3(0.0, uTime * 0.06, 0.0)), fbm3(p + vec3(5.2, 1.3, 2.8) - uTime * 0.05), 0.0);
+        float f = fbm3(p + 3.2 * q.xyx + vec3(0.0, 0.0, uTime * 0.04));
+        vec3 col = mix(uC1, uC2, smoothstep(0.3, 0.62, f));
+        col = mix(col, uC3, smoothstep(0.5, 0.78, f + (q.x - 0.5) * 0.6));
+        vec3 N = normalize(vN);
+        float d = max(dot(N, normalize(uSun - vW)), 0.0);
+        float rim = pow(1.0 - max(dot(N, normalize(cameraPosition - vW)), 0.0), 3.0);
+        vec3 c = col * (0.3 + 0.85 * d) + rim * mix(uC3, vec3(1.0), 0.35) * (0.45 + 0.6 * uSel);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+function hologramMaterial(tint) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: null }, uTint: { value: tint.clone() }, uTime: { value: 0 }, uOpacity: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform sampler2D uTex; uniform vec3 uTint; uniform float uTime, uOpacity;
+      varying vec2 vUv;
+      float r1(float x){ return fract(sin(x) * 43758.5453); }
+      void main(){
+        vec2 uv = vUv;
+        float burst = step(0.93, r1(floor(uTime * 6.0)));
+        uv.x += burst * (r1(floor(uv.y * 32.0) + floor(uTime * 20.0)) - 0.5) * 0.07;
+        vec3 tex = texture2D(uTex, uv).rgb;
+        float lum = dot(tex, vec3(0.299, 0.587, 0.114));
+        vec3 col = mix(uTint * (0.2 + lum * 1.5), tex * 1.3, 0.6);
+        float scan = 0.62 + 0.38 * sin(uv.y * 260.0 - uTime * 7.0);
+        float band = 0.85 + 0.35 * smoothstep(0.0, 0.04, abs(fract(uv.y * 1.2 - uTime * 0.35) - 0.5) - 0.46);
+        float d = length(vUv - 0.5);
+        float mask = smoothstep(0.47, 0.36, d);
+        float ring = smoothstep(0.43, 0.47, d) * smoothstep(0.5, 0.47, d);
+        float flick = 0.86 + 0.14 * sin(uTime * 23.0) * sin(uTime * 7.3);
+        float a = (mask * 0.9 * scan * band + ring) * flick * uOpacity;
+        vec3 c = (col * mask * scan * band + uTint * ring * 1.4) * flick * uOpacity;
+        gl_FragColor = vec4(c, a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+}
+
+function setPalette(m, colors) {
+  const [a, b, c] = colors;
+  m.mat.uniforms.uC1.value.copy(a);
+  m.mat.uniforms.uC2.value.copy(b);
+  m.mat.uniforms.uC3.value.copy(c);
+  m.halo.material.color.copy(c);
+  m.holo.material.uniforms.uTint.value.copy(c).lerp(new THREE.Color(0x9ff5ff), 0.35);
+}
+
+function defaultPalette(hex) {
+  const base = new THREE.Color(hex);
+  return [base.clone().multiplyScalar(0.35), base.clone(), base.clone().lerp(new THREE.Color(0xffffff), 0.45)];
+}
+
+// 3 colores dominantes de la foto (k-means simple sobre una miniatura)
+function paletteFromImage(img) {
+  const S = 40;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0, S, S);
+  const px = x.getImageData(0, 0, S, S).data; // lanza error si la imagen no permite CORS
+  const pts = [];
+  for (let i = 0; i < px.length; i += 4) pts.push([px[i], px[i + 1], px[i + 2]]);
+  const lum = (p) => p[0] * 0.299 + p[1] * 0.587 + p[2] * 0.114;
+  pts.sort((p, q) => lum(p) - lum(q));
+  let cs = [0.2, 0.5, 0.8].map((k) => pts[Math.floor(k * (pts.length - 1))].slice());
+  let groups = [];
+  for (let it = 0; it < 8; it++) {
+    groups = cs.map(() => []);
+    pts.forEach((p) => {
+      let best = 0, bd = Infinity;
+      cs.forEach((c, j) => { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (d < bd) { bd = d; best = j; } });
+      groups[best].push(p);
+    });
+    cs = groups.map((g, j) => (g.length ? [0, 1, 2].map((k) => g.reduce((acc, p) => acc + p[k], 0) / g.length) : cs[j]));
+  }
+  return cs
+    .map((c, j) => ({ c, n: groups[j].length }))
+    .sort((a, b) => lum(a.c) - lum(b.c)) // oscuro → claro, para que los remolinos tengan contraste
+    .map(({ c }) => {
+      const col = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
+      const hsl = {};
+      col.getHSL(hsl);
+      return col.setHSL(hsl.h, Math.min(1, hsl.s * 1.3 + 0.05), Math.min(0.72, Math.max(0.16, hsl.l)));
+    });
+}
+
+function loadArtistImage(m, url) {
+  if (!url) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try { setPalette(m, paletteFromImage(img)); } catch (err) { console.warn('Sin colores de la foto (CORS):', err.message); return; }
+    const tex = new THREE.Texture(img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    m.holo.material.uniforms.uTex.value = tex;
+    m.hasPhoto = true;
+  };
+  img.onerror = () => console.warn('No cargó la foto de', m.name);
+  img.src = url;
+}
+
+const holoGroup = new THREE.Group();
+scene.add(holoGroup);
+
 function buildMoons(artists) {
   artists.slice(0, 5).forEach((a, i) => {
     const radius = 3.5 + i * 0.85;
@@ -338,25 +482,28 @@ function buildMoons(artists) {
       const t = (k / 160) * Math.PI * 2;
       pts.push(new THREE.Vector3(Math.cos(t) * radius, 0, Math.sin(t) * radius));
     }
-    const orbit = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.28 }));
-    tilt.add(orbit);
+    tilt.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.28 })));
 
-    const size = 0.13 + Math.sqrt(a.plays) * 0.07;
-    const color = MOON_COLORS[i % MOON_COLORS.length];
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(size, 32, 24),
-      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.55 }),
-    );
+    const size = 0.16 + Math.sqrt(a.plays) * 0.08;
+    const mat = moonMaterial(i + 1);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 48, 32), mat);
     mesh.position.x = radius;
     mesh.userData = { kind: 'artist', name: a.name, plays: a.plays, base: size };
     spin.add(mesh);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
-    halo.scale.setScalar(size * 5);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45 }));
+    halo.scale.setScalar(size * 4.5);
     mesh.add(halo);
 
+    const holo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), hologramMaterial(new THREE.Color(0x9ff5ff)));
+    holo.visible = false;
+    holoGroup.add(holo);
+
     root.add(tilt);
-    moons.push({ spin, mesh, speed: 0.38 / Math.sqrt(i + 1.4), name: a.name });
+    const m = { spin, mesh, mat, halo, holo, size, speed: 0.38 / Math.sqrt(i + 1.4), name: a.name, hasPhoto: false, show: 0 };
+    setPalette(m, defaultPalette(MOON_COLORS[i % MOON_COLORS.length]));
+    moons.push(m);
     interactive.push(mesh);
+    loadArtistImage(m, a.image);
   });
 }
 
@@ -375,9 +522,21 @@ function countUp(node, to) {
   requestAnimationFrame(step);
 }
 
-function row(rank, title, sub, value, pct, attrs = {}) {
+function thumb(url, round) {
+  const im = el('img', round ? 'th round' : 'th');
+  im.alt = '';
+  im.loading = 'lazy';
+  im.referrerPolicy = 'no-referrer';
+  const drop = () => { const li = im.parentElement; if (li && li.tagName === 'LI') li.classList.add('noimg'); im.remove(); };
+  im.addEventListener('error', drop);
+  if (url) im.src = url; else queueMicrotask(drop);
+  return im;
+}
+
+function row(rank, title, sub, value, pct, attrs = {}, img = null) {
   const li = el('li');
   li.append(el('span', 'n', String(rank).padStart(2, '0')));
+  if (img) li.append(img); else li.classList.add('noimg');
   const t = el('span', 't', title);
   if (sub) t.append(el('span', 'u', sub));
   li.append(t, el('span', 'p', value));
@@ -392,11 +551,11 @@ function renderRank() {
   if (!data) return;
   if (tab === 'songs') {
     const max = Math.max(1, ...data.topSongs.map((s) => s.plays));
-    data.topSongs.forEach((s, i) => list.append(row(i + 1, s.name, s.artist, `${s.plays} rep.`, s.plays / max)));
+    data.topSongs.forEach((s, i) => list.append(row(i + 1, s.name, s.artist, `${s.plays} rep.`, s.plays / max, {}, thumb(s.cover))));
   } else if (tab === 'artists') {
     const max = Math.max(1, ...data.topArtists.map((a) => a.plays));
     data.topArtists.forEach((a, i) => {
-      const li = row(i + 1, a.name, null, `${a.plays} rep.`, a.plays / max, { 'data-artist': a.name });
+      const li = row(i + 1, a.name, null, `${a.plays} rep.`, a.plays / max, { 'data-artist': a.name }, thumb(a.image, true));
       if (a.name === selected) li.classList.add('sel');
       li.addEventListener('click', () => selectArtist(a.name === selected ? null : a.name));
       list.append(li);
@@ -417,7 +576,7 @@ function renderFocus() {
   ul.replaceChildren();
   a.songs.forEach((s) => {
     const li = el('li', 'sub');
-    li.append(el('span', 't', s.name), el('span', 'p', `${s.plays} rep.`));
+    li.append(thumb(s.cover), el('span', 't', s.name), el('span', 'p', `${s.plays} rep.`));
     ul.append(li);
   });
 }
@@ -443,6 +602,9 @@ function fillHud(d) {
   $('v-plays').textContent = String(d.plays);
   $('v-artist').textContent = d.topArtist ? d.topArtist.name : '—';
   $('v-song').textContent = d.topSong ? d.topSong.name : '—';
+  const cov = $('v-song-cover');
+  cov.replaceChildren();
+  if (d.topSong && d.topSong.cover) cov.append(thumb(d.topSong.cover));
   $('v-song-artist').textContent = d.topSong ? d.topSong.artist : '';
   $('source').textContent = d.source || '';
   renderRank();
@@ -494,7 +656,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (dragging) {
     const dx = e.clientX - last.x, dy = e.clientY - last.y;
     moved += Math.abs(dx) + Math.abs(dy);
-    vel.x = dx * 0.005; vel.y = dy * 0.003;
+    vel.x = dx * 0.005; vel.y = -dy * 0.003;
     const target = mode === 'system' ? system : root;
     target.rotation.y += vel.x;
     target.rotation.x = Math.max(mode === 'system' ? -0.25 : -0.7, Math.min(mode === 'system' ? 0.6 : 0.7, target.rotation.x + vel.y));
@@ -615,8 +777,25 @@ function frame() {
   moons.forEach((m) => {
     m.spin.rotation.y += dt * m.speed * MOTION;
     const target = m.mesh.userData.target || 1;
-    const s = m.mesh.scale.x + (target - m.mesh.scale.x) * 0.12;
-    m.mesh.scale.setScalar(s);
+    const sc = m.mesh.scale.x + (target - m.mesh.scale.x) * 0.12;
+    m.mesh.scale.setScalar(sc);
+    m.mat.uniforms.uTime.value = t * MOTION;
+    m.mat.uniforms.uSel.value = target > 1 ? 1 : 0;
+    m.mat.uniforms.uSun.value.set(0, 0, 0).applyMatrix4(system.matrixWorld);
+    // Holograma: solo dentro del planeta y solo si cargó la foto
+    const focus = selected === m.name || hovered === m.mesh;
+    const want = mode === 'planet' && m.hasPhoto ? (focus ? 1 : 0.45) : 0;
+    m.show += (want - m.show) * 0.1;
+    m.holo.visible = m.show > 0.02;
+    if (m.holo.visible) {
+      m.mesh.getWorldPosition(m.holo.position);
+      const hs = (focus ? 1.6 : 1.0) * (0.7 + m.size * 1.6);
+      m.holo.position.y += m.size * sc + hs * 0.62;
+      m.holo.scale.set(hs, hs, 1);
+      m.holo.quaternion.copy(camera.quaternion);
+      m.holo.material.uniforms.uTime.value = t;
+      m.holo.material.uniforms.uOpacity.value = m.show;
+    }
   });
   bars.forEach((b, i) => { b.material.emissiveIntensity = 0.55 + Math.sin(t * 2 + i) * 0.15 * MOTION; });
 

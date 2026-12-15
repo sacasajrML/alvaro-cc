@@ -17,6 +17,12 @@ def label(start):
     return f"{start.day} {MESES[start.month - 1]} – {end.day} {MESES[end.month - 1]}"
 
 
+def cover_of(track):
+    imgs = (track.get("album") or {}).get("images") or []
+    pick = next((i for i in imgs if i.get("width") == 300), imgs[0] if imgs else None)
+    return pick["url"] if pick else ""
+
+
 def main(src, dst):
     raw = json.load(open(src, encoding="utf-8"))
     items = raw[0]["items"] if isinstance(raw, list) else raw["items"]
@@ -32,6 +38,8 @@ def main(src, dst):
             "name": t["name"],
             "artist": t["artists"][0]["name"],
             "ms": t.get("duration_ms") or 0,
+            "cover": cover_of(t),
+            "artist_id": t["artists"][0]["id"],
         })
 
     weeks = defaultdict(list)
@@ -41,7 +49,8 @@ def main(src, dst):
 
     def top_songs(ps):
         c = Counter((p["name"], p["artist"]) for p in ps)
-        return [{"name": k[0], "artist": k[1], "plays": n} for k, n in sorted(c.items(), key=lambda kv: (-kv[1], kv[0][0]))]
+        covers = {(p["name"], p["artist"]): p["cover"] for p in ps}
+        return [{"name": k[0], "artist": k[1], "plays": n, "cover": covers[k]} for k, n in sorted(c.items(), key=lambda kv: (-kv[1], kv[0][0]))]
 
     cur = weeks[current]
     songs = top_songs(cur)
@@ -53,7 +62,9 @@ def main(src, dst):
     top_artists = []
     for name, n in art[:10]:
         mine = top_songs([p for p in cur if p["artist"] == name])[:5]
-        top_artists.append({"name": name, "plays": n, "songs": [{"name": s["name"], "plays": s["plays"]} for s in mine]})
+        # Foto del artista: la llena el workflow con /artists; mientras tanto, la portada de su canción top
+        top_artists.append({"name": name, "plays": n, "image": mine[0]["cover"] if mine else "",
+                            "songs": [{"name": s["name"], "plays": s["plays"], "cover": s["cover"]} for s in mine]})
 
     past = []
     for wk in sorted((w for w in weeks if w < current), reverse=True)[:4]:

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15T00:54:55Z",
+  "updated": "2026-12-15T01:10:23Z",
   "source": "Últimas 50 reproducciones (demo)",
   "weekLabel": "14 dic – 20 dic",
   "minutes": 132,
@@ -7,200 +7,241 @@
   "topArtist": {
     "name": "Miley Cyrus",
     "plays": 5,
+    "image": "https://i.scdn.co/image/ab67616d00001e0240e583b55bdddcf70516fa6c",
     "songs": [
       {
         "name": "Bass Persuades",
-        "plays": 2
+        "plays": 2,
+        "cover": "https://i.scdn.co/image/ab67616d00001e0240e583b55bdddcf70516fa6c"
       },
       {
         "name": "Mother's Daughter",
-        "plays": 1
+        "plays": 1,
+        "cover": "https://i.scdn.co/image/ab67616d00001e02cf4b197ffd35a6a0aa3474a6"
       },
       {
         "name": "Plastic Hearts",
-        "plays": 1
+        "plays": 1,
+        "cover": "https://i.scdn.co/image/ab67616d00001e02136d46f65c783bd9742dfc6d"
       },
       {
         "name": "Prisoner (feat. Dua Lipa)",
-        "plays": 1
+        "plays": 1,
+        "cover": "https://i.scdn.co/image/ab67616d00001e02136d46f65c783bd9742dfc6d"
       }
     ]
   },
   "topSong": {
     "name": "Bass Persuades",
     "artist": "Miley Cyrus",
-    "plays": 2
+    "plays": 2,
+    "cover": "https://i.scdn.co/image/ab67616d00001e0240e583b55bdddcf70516fa6c"
   },
   "topSongs": [
     {
       "name": "Bass Persuades",
       "artist": "Miley Cyrus",
-      "plays": 2
+      "plays": 2,
+      "cover": "https://i.scdn.co/image/ab67616d00001e0240e583b55bdddcf70516fa6c"
     },
     {
       "name": "Come Undone",
       "artist": "Duran Duran",
-      "plays": 2
+      "plays": 2,
+      "cover": "https://i.scdn.co/image/ab67616d00001e025d11c2fe73a7d376d3b06107"
     },
     {
       "name": "Something red",
       "artist": "Colin Stetson",
-      "plays": 2
+      "plays": 2,
+      "cover": "https://i.scdn.co/image/ab67616d00001e02e8a5740bd5c94c0708ab94b3"
     },
     {
       "name": "World Map - In Lumière's Name",
       "artist": "Lorien Testard",
-      "plays": 2
+      "plays": 2,
+      "cover": "https://i.scdn.co/image/ab67616d00001e026e2563012d66edb8f5ba4086"
     },
     {
       "name": "505",
       "artist": "Arctic Monkeys",
-      "plays": 1
+      "plays": 1,
+      "cover": "https://i.scdn.co/image/ab67616d00001e02b1f8da74f225fa1225cdface"
     },
     {
       "name": "Aerials",
       "artist": "System Of A Down",
-      "plays": 1
+      "plays": 1,
+      "cover": "https://i.scdn.co/image/ab67616d00001e0207bc7d2a745636c356b4d0aa"
     },
     {
       "name": "Beat It",
       "artist": "Michael Jackson",
-      "plays": 1
+      "plays": 1,
+      "cover": "https://i.scdn.co/image/ab67616d00001e0232a7d87248d1b75463483df5"
     },
     {
       "name": "Big Girls Cry",
       "artist": "Sia",
-      "plays": 1
+      "plays": 1,
+      "cover": "https://i.scdn.co/image/ab67616d00001e025d199c9f6e6562aafa5aa357"
     },
     {
       "name": "Carry Out (Featuring Justin Timberlake)",
       "artist": "Timbaland",
-      "plays": 1
+      "plays": 1,
+      "cover": "https://i.scdn.co/image/ab67616d00001e0284dfebb7e9c44520e69482de"
     },
     {
       "name": "Decode",
       "artist": "Paramore",
-      "plays": 1
+      "plays": 1,
+      "cover": "https://i.scdn.co/image/ab67616d00001e02b236d0eae2659e7e7adb8b56"
     }
   ],
   "topArtists": [
     {
       "name": "Miley Cyrus",
       "plays": 5,
+      "image": "https://i.scdn.co/image/ab67616d00001e0240e583b55bdddcf70516fa6c",
       "songs": [
         {
           "name": "Bass Persuades",
-          "plays": 2
+          "plays": 2,
+          "cover": "https://i.scdn.co/image/ab67616d00001e0240e583b55bdddcf70516fa6c"
         },
         {
           "name": "Mother's Daughter",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e02cf4b197ffd35a6a0aa3474a6"
         },
         {
           "name": "Plastic Hearts",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e02136d46f65c783bd9742dfc6d"
         },
         {
           "name": "Prisoner (feat. Dua Lipa)",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e02136d46f65c783bd9742dfc6d"
         }
       ]
     },
     {
       "name": "Duran Duran",
       "plays": 2,
+      "image": "https://i.scdn.co/image/ab67616d00001e025d11c2fe73a7d376d3b06107",
       "songs": [
         {
           "name": "Come Undone",
-          "plays": 2
+          "plays": 2,
+          "cover": "https://i.scdn.co/image/ab67616d00001e025d11c2fe73a7d376d3b06107"
         }
       ]
     },
     {
       "name": "Dua Lipa",
       "plays": 2,
+      "image": "https://i.scdn.co/image/ab67616d00001e022f8790ed72296c2614607575",
       "songs": [
         {
           "name": "Houdini",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e022f8790ed72296c2614607575"
         },
         {
           "name": "Physical",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e02c88bae7846e62a8ba59ee0bd"
         }
       ]
     },
     {
       "name": "Michael Jackson",
       "plays": 2,
+      "image": "https://i.scdn.co/image/ab67616d00001e0232a7d87248d1b75463483df5",
       "songs": [
         {
           "name": "Beat It",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e0232a7d87248d1b75463483df5"
         },
         {
           "name": "Off the Wall",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e022b74bf21c7e4f56758610949"
         }
       ]
     },
     {
       "name": "Lorien Testard",
       "plays": 2,
+      "image": "https://i.scdn.co/image/ab67616d00001e026e2563012d66edb8f5ba4086",
       "songs": [
         {
           "name": "World Map - In Lumière's Name",
-          "plays": 2
+          "plays": 2,
+          "cover": "https://i.scdn.co/image/ab67616d00001e026e2563012d66edb8f5ba4086"
         }
       ]
     },
     {
       "name": "Colin Stetson",
       "plays": 2,
+      "image": "https://i.scdn.co/image/ab67616d00001e02e8a5740bd5c94c0708ab94b3",
       "songs": [
         {
           "name": "Something red",
-          "plays": 2
+          "plays": 2,
+          "cover": "https://i.scdn.co/image/ab67616d00001e02e8a5740bd5c94c0708ab94b3"
         }
       ]
     },
     {
       "name": "Thirty Seconds To Mars",
       "plays": 1,
+      "image": "https://i.scdn.co/image/ab67616d00001e02865b538169f199dac610b854",
       "songs": [
         {
           "name": "The Kill",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e02865b538169f199dac610b854"
         }
       ]
     },
     {
       "name": "Linkin Park",
       "plays": 1,
+      "image": "https://i.scdn.co/image/ab67616d00001e02e2f039481babe23658fc719a",
       "songs": [
         {
           "name": "In the End",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e02e2f039481babe23658fc719a"
         }
       ]
     },
     {
       "name": "Empire Of The Sun",
       "plays": 1,
+      "image": "https://i.scdn.co/image/ab67616d00001e02f3aa0e6ca22a382007f61e4d",
       "songs": [
         {
           "name": "We Are The People",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e02f3aa0e6ca22a382007f61e4d"
         }
       ]
     },
     {
       "name": "Sia",
       "plays": 1,
+      "image": "https://i.scdn.co/image/ab67616d00001e025d199c9f6e6562aafa5aa357",
       "songs": [
         {
           "name": "Big Girls Cry",
-          "plays": 1
+          "plays": 1,
+          "cover": "https://i.scdn.co/image/ab67616d00001e025d199c9f6e6562aafa5aa357"
         }
       ]
     }

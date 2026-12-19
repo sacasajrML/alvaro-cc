@@ -1001,20 +1001,26 @@ function healthEmpty(box, txt) { box.append(el('p', 'hempty', txt)); }
 
 /* Sueño: una barra por noche, de la hora de dormir a la de despertar (eje 8 PM a 12 PM). */
 function healthSleep(box) {
-  const rows = healthRows().filter((d) => d.sleep).reverse();
+  // Semana y mes: todas las noches del periodo, también las que la pulsera no midió. Año: un promedio por mes.
+  const all = healthRows().filter((d) => gran !== 'year' || d.sleep).reverse();
+  const rows = all.filter((d) => d.sleep);
+  const lab = gran === 'week' ? 'la semana' : gran === 'month' ? 'el mes' : 'el año';
   const head = el('div', 'hhead');
-  const stat = (k, v) => { const s = el('div', 'hstat'); s.append(el('span', 'k', k), el('b', null, v || 'sin datos')); return s; };
-  head.append(stat('Dormir', cur.bedAvg), stat('Despertar', cur.wakeAvg), stat('Noches', String(rows.length)));
+  const stat = (k, v, s) => { const x = el('div', 'hstat'); x.append(el('span', 'k', k), el('b', null, v || 'sin datos')); if (s) x.append(el('span', 's', s)); return x; };
+  const n = gran === 'year' ? `${rows.length} meses` : `${rows.length} de ${all.length}`;
+  head.append(stat('Dormir', cur.bedAvg, 'hora promedio'), stat('Despertar', cur.wakeAvg, 'hora promedio'), stat('Noches', n, gran === 'year' ? 'con datos' : `en ${lab}`));
   box.append(head);
   if (!rows.length) { healthEmpty(box, 'Sin noches registradas en este periodo. Si la pulsera no ha sincronizado, abre la app de Fitbit.'); return; }
   const legend = el('div', 'legend');
   STAGES.forEach(([, name, col]) => { const s = el('span'); const i = el('i'); i.style.background = col; s.append(i, name); legend.append(s); });
+  const sa = el('span'); sa.append(el('i', 'dash'), 'Tu promedio'); legend.append(sa);
   box.append(legend);
   // Eje ajustado al periodo: de la hora más temprana en que te dormiste a la más tarde en que despertaste (horas pares)
   const ends = rows.map((d) => { const a = fromNight(d.bed); let b = fromNight(d.wake); if (b < a) b = a + d.sleep; return [a, b]; });
   const t0 = Math.max(0, Math.floor(Math.min(...ends.map((e) => e[0])) / 120) * 120);
   const t1 = Math.min(18 * 60, Math.ceil(Math.max(...ends.map((e) => e[1])) / 120) * 120);
   const SPAN = Math.max(240, t1 - t0);
+  const pos = (t) => `${(Math.max(0, Math.min(SPAN, fromNight(t) - t0)) / SPAN) * 100}%`;
   const axis = el('div', 'sl-axis');
   axis.append(el('span'));
   const ticks = el('div', 'ticks');
@@ -1028,11 +1034,20 @@ function healthSleep(box) {
   axis.append(ticks, el('span'));
   box.append(axis);
   box.style.setProperty('--step', `${(step / SPAN) * 100}%`);
-  rows.forEach((d) => {
+  all.forEach((d) => {
     const r = el('button', 'sl-row');
     r.type = 'button';
     r.append(el('span', 'lb', d.label));
     const track = el('span', 'track');
+    // Líneas punteadas de tu promedio, para comparar cada noche contra él
+    [cur.bedAvg, cur.wakeAvg].forEach((t) => { if (!t) return; const m = el('span', 'avgm'); m.style.left = pos(t); track.append(m); });
+    if (!d.sleep) {
+      r.classList.add('none');
+      track.append(el('span', 'nd', 'sin datos'));
+      r.append(track, el('span', 'val', ''));
+      box.append(r);
+      return;
+    }
     const a = Math.max(0, Math.min(SPAN, fromNight(d.bed) - t0));
     let b = fromNight(d.wake) - t0;
     if (b < a) b = a + d.sleep; // horario raro (siesta larga): dibuja la duración desde la hora de dormir
@@ -1045,7 +1060,7 @@ function healthSleep(box) {
     else { const seg = el('i'); seg.style.background = '#9a78e6'; seg.style.flexGrow = 1; bar.append(seg); }
     track.append(bar);
     r.append(track, el('span', 'val', hmShort(d.sleep)));
-    const detail = `${d.month ? 'Promedio: ' : ''}${d.bed} a ${d.wake}${has ? `. ${STAGES.filter(([k]) => d[k]).map(([k, name]) => `${name} ${hmShort(d[k]) || `${d[k]} min`}`).join(', ')}` : ''}`;
+    const detail = `${d.month ? 'Promedio del mes: te dormiste' : 'Te dormiste'} ${d.bed}, despertaste ${d.wake}${has ? `. ${STAGES.filter(([k]) => d[k]).map(([k, name]) => `${name} ${hmShort(d[k]) || `${d[k]} min`}`).join(', ')}` : ''}`;
     r.title = detail;
     const info = el('span', 'info', detail);
     info.hidden = true;
@@ -1053,7 +1068,7 @@ function healthSleep(box) {
     r.addEventListener('click', () => { info.hidden = !info.hidden; r.classList.toggle('open', !info.hidden); });
     box.append(r);
   });
-  box.append(el('p', 'hnote', `Cada barra va de la hora en que te dormiste a la hora en que despertaste. Los colores son la proporción de cada fase en la noche, no el orden en que pasaron.${gran === 'year' ? ' En el año, cada fila es el promedio del mes.' : ''} Toca una fila para ver el detalle.`));
+  box.append(el('p', 'hnote', `${gran === 'year' ? 'Cada fila es el promedio de un mes.' : 'Cada fila es una noche, con el día en que despertaste.'} La barra va de la hora en que te dormiste a la hora en que despertaste; las líneas punteadas son tu promedio de ${lab}. Los colores son la proporción de cada fase, no el orden en que pasaron. Toca una fila para ver el detalle.`));
 }
 
 /* Línea simple con su propio eje; toca un punto para ver su valor en el encabezado. */

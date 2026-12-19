@@ -15,3 +15,13 @@
 - El astronauta SVG pasó a 3D: cohete + astronauta hechos con formas de Three.js (toon shading + contorno), en un mini canvas WebGL que sigue la misma ruta en pantalla. Sin archivos ni servicios externos: corre en el navegador, costo cero.
 - Mouse encima del cohete o la burbuja → va al 30% de velocidad (frena y acelera suave).
 - El dato "volume up 166% vs last week" era de **Hevy** (kg levantados): comparaba 3 entrenos (7–13 dic) contra 1 (30 nov–6 dic). Ahora solo compara semanas completas y seguidas; da % solo si ambas tienen ≥2 entrenos, si no cuenta los entrenos sin %.
+
+## 2026-12-19 — Google Health (Fitbit) en el agujero negro
+
+- Google Cloud: proyecto "Alvaro CC" (org MetricLab), consentimiento *External* + *In production* sin verificar (los scopes de salud son restringidos; para un solo usuario no hace falta verificación). Client Web con el callback de n8n. Credencial `Google Health` en n8n.
+- `MLB · Alvaro CC Health`: diario 06:15, guarda en `health_days` / `health_exercises` y publica `health.json`. Carga inicial: 362 días y 476 ejercicios (desde dic 2025).
+- Dashboard: el agujero negro es la estación Health (no un planeta, así quedamos). Pestañas Sueño / Ejercicios / Historial. Los ejercicios de la Charge 6 se empatan por horario con Hevy (traslape >5 min).
+- Nuevos cohetes: sueño de la última semana medida, la carrera más larga, tendencia del pulso en reposo y pulso promedio en los entrenos de Hevy.
+- Al conectar, la Charge 6 no sincronizaba desde el 12 dic (los pasos recientes venían del iPhone).
+- Todos los workflows quedaron en el folder `Alvaro-CC` de n8n.
+

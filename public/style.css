@@ -156,6 +156,10 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
 .alert a { flex: none; padding: 8px 12px; font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #1a0a00; background: #ffb257; text-decoration: none; }
 .mod.hevy.active { border-color: #4aa8ff; }
 .mod.hevy.active i { background: #4aa8ff; box-shadow: 0 0 10px #4aa8ff; }
+.mod.health.active { border-color: #f472b6; }
+.mod.health.active i { background: #f472b6; box-shadow: 0 0 10px #f472b6; }
+.rank li.fit .t { color: #f9a8d4; white-space: nowrap; font-size: 13px; }
+.rank li.empty { display: block; opacity: .6; font-size: 12px; padding: 10px 4px; }
 
 /* Vista Sistema: sin detalles de Spotify */
 .panel { transition: opacity .45s ease, transform .45s ease; }

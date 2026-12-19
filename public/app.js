@@ -335,7 +335,6 @@ bhGroup.add(bhGlow);
 const bhHit = new THREE.Mesh(new THREE.SphereGeometry(BH_R * 2.2, 16, 12), new THREE.MeshBasicMaterial({ visible: false }));
 bhHit.userData = { kind: 'planet', planet: 'health' };
 bhGroup.add(bhHit);
-const HEALTH = 0xf472b6;
 const IDQ = new THREE.Quaternion();
 
 /* Etiquetas de texto en el espacio */
@@ -373,10 +372,10 @@ healthLabel.position.set(0, 5.2, 0);
 system.add(healthLabel);
 
 const PLANETS = {
-  spotify: { root, mesh: planet, label: planetLabel, radius: 2, unit: 'min', name: 'Spotify', sub: 'PLANETA 01 — SPOTIFY' },
-  hevy: { root: hevyRoot, mesh: hevyPlanet, label: hevyLabel, radius: 1.7, unit: 'kg', name: 'Hevy', sub: 'PLANETA 02 — HEVY' },
+  spotify: { root, mesh: planet, label: planetLabel, radius: 2, unit: 'min', name: 'Spotify', sub: 'PLANETA 01 SPOTIFY' },
+  hevy: { root: hevyRoot, mesh: hevyPlanet, label: hevyLabel, radius: 1.7, unit: 'kg', name: 'Hevy', sub: 'PLANETA 02 HEVY' },
   // El agujero negro: barras de pie alrededor del disco, lunas más afuera y cámara más lejos
-  health: { root: bhGroup, mesh: bhHit, label: healthLabel, radius: DISK_OUT + 0.6, unit: 'pasos', name: 'Health', sub: 'ESTACIÓN CENTRAL — GOOGLE HEALTH', ring: true, moonR: DISK_OUT + 2.2, cam: 2.4 },
+  health: { root: bhGroup, mesh: bhHit, label: healthLabel, radius: DISK_OUT + 0.6, unit: 'pasos', name: 'Health', sub: 'ESTACIÓN CENTRAL GOOGLE HEALTH', ring: true, moonR: DISK_OUT + 2.2, cam: 2.4 },
 };
 let active = 'spotify';
 const P = () => PLANETS[active];
@@ -423,25 +422,20 @@ function buildBars(buckets) {
   clearBars();
   const n = buckets.length;
   const max = Math.max(1, ...buckets.map((d) => d.minutes));
-  const ringed = P().ring; // Health: barras de pie en un anillo alrededor del disco de acreción
-  const k = ringed ? 2.6 : 1;
-  const col = ringed ? HEALTH : GREEN;
-  const w = (n > 12 ? 0.08 : n > 7 ? 0.12 : 0.17) * k;
+  if (P().ring) return; // Health: el agujero negro va limpio; los pasos están en la pestaña Actividad
+  const w = n > 12 ? 0.08 : n > 7 ? 0.12 : 0.17;
   buckets.forEach((d, i) => {
     if (!d.minutes) return;
     const a = (i / n) * Math.PI * 2 + 0.3;
-    const h = (0.12 + (d.minutes / max) * 1.25) * k;
+    const h = 0.12 + (d.minutes / max) * 1.25;
     const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(w, 1, w),
-      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, roughness: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: GREEN, emissive: GREEN, emissiveIntensity: 0.7, roughness: 0.4 }),
     );
     mesh.scale.y = h;
-    if (ringed) mesh.position.copy(dir).multiplyScalar(P().radius).setY(h / 2);
-    else {
-      mesh.position.copy(dir).multiplyScalar(P().radius + 0.02 + h / 2);
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    }
+    mesh.position.copy(dir).multiplyScalar(P().radius + 0.02 + h / 2);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     mesh.userData = { kind: 'day', label: d.label, minutes: d.minutes, unit: P().unit };
     P().root.add(mesh);
     bars.push(mesh);
@@ -789,12 +783,12 @@ function deltaOf(cur, prev) {
 
 function setsSummary(sets) {
   const same = sets.every((x) => x[0] === sets[0][0] && x[1] === sets[0][1] && (x[2] || 0) === (sets[0][2] || 0));
-  return same ? `${sets.length} × ${setTxt(sets[0])}` : sets.map((x) => (x[2] && !x[1] ? secTxt(x[2]) : x[0] ? `${fmt(x[0])}×${x[1]}` : `${x[1]}`)).join(' · ');
+  return same ? `${sets.length} × ${setTxt(sets[0])}` : sets.map((x) => (x[2] && !x[1] ? secTxt(x[2]) : x[0] ? `${fmt(x[0])}×${x[1]}` : `${x[1]}`)).join(', ');
 }
 
 function renderWorkoutDetail(w, box) {
   const prev = prevSame(w);
-  $('focus-title').textContent = `${w.title} · ${w.label}`;
+  $('focus-title').textContent = `${w.title}, ${w.label}`;
   const ul = $('focus-list');
   ul.replaceChildren();
   const head = el('li', 'sub noimg');
@@ -807,8 +801,8 @@ function renderWorkoutDetail(w, box) {
   ul.append(head);
   fitbitFor(w).forEach((x) => { // lo que midió la Charge 6 a la misma hora
     const li = el('li', 'sub noimg fit');
-    li.title = `Charge 6 · ${clock(x.start)}–${clock(x.end)}${x.azm ? ` · ${x.azm} min en zona` : ''}`;
-    li.append(el('span', 't', `❤ ${x.name} · ${clock(x.start)}`), el('span', 'p', [x.hr ? `${x.hr} lpm` : '', `${num(x.kcal)} kcal`].filter(Boolean).join(' · ')));
+    li.title = `Charge 6, ${clock(x.start)} a ${clock(x.end)}${x.azm ? `, ${x.azm} min en zona` : ''}`;
+    li.append(el('span', 't', `❤ ${x.name} ${clock(x.start)}`), el('span', 'p', [x.hr ? `${x.hr} lpm` : '', `${num(x.kcal)} kcal`].filter(Boolean).join(', ')));
     ul.append(li);
   });
   w.ex.forEach((e) => {
@@ -854,14 +848,18 @@ const moonList = (c) => (active === 'hevy'
   ? c.topExercises.map((e) => ({ name: e.name, plays: e.sets, image: '' }))
   : active === 'health' ? c.topTypes.map((t) => ({ name: t.name, plays: t.count, image: '' }))
   : c.topArtists);
-const moonTab = () => (active === 'spotify' ? 'artists' : active === 'health' ? 'artists' : 'songs');
+const moonTab = () => (active === 'spotify' ? 'artists' : active === 'health' ? 'history' : 'songs');
 
 function renderRank() {
   const list = $('rank-list');
   list.replaceChildren();
   if (!cur) return;
   const hv = active === 'hevy';
-  if (active === 'health') { renderHealthRank(list); return; }
+  const hl = active === 'health';
+  document.body.classList.toggle('in-health', hl);
+  list.hidden = hl;
+  $('hview').hidden = !hl;
+  if (hl) { renderHealthView(); return; }
   if (tab === 'songs' && hv) {
     const max = Math.max(1, ...cur.topExercises.map((e) => e.sets));
     cur.topExercises.forEach((e, i) => {
@@ -876,7 +874,7 @@ function renderRank() {
     const max = Math.max(1, ...ws.map((w) => w.vol));
     const open = selW || (ws[0] && ws[0].id);
     ws.forEach((w, i) => {
-      const li = row(i + 1, w.title, `${w.label} · ${w.minutes} min · ${w.sets} series`, kg(w.vol), w.vol / max, { 'data-artist': '' });
+      const li = row(i + 1, w.title, `${w.label}, ${w.minutes} min, ${w.sets} series`, kg(w.vol), w.vol / max, { 'data-artist': '' });
       if (w.id === open) li.classList.add('sel');
       li.addEventListener('click', () => { selW = w.id; renderRank(); renderFocus(); });
       list.append(li);
@@ -898,8 +896,8 @@ function renderRank() {
     const max = Math.max(1, ...all.map(val));
     all.forEach((p, i) => {
       const sub = hv
-        ? `${p.workouts} entrenos · ${p.topExercise ? p.topExercise.name : ''}`
-        : (p.topSong ? `${p.topSong.name} · ${p.topSong.plays} rep.` : '');
+        ? `${p.workouts} entrenos${p.topExercise ? `, más hecho: ${p.topExercise.name}` : ''}`
+        : (p.topSong ? `${p.topSong.name}, ${p.topSong.plays} rep.` : '');
       const li = row(i + 1, p.label, sub, hv ? kg(p.volume) : `${p.minutes} min`, val(p) / max, { 'data-artist': '' }, hv ? null : thumb(p.topSong && p.topSong.cover));
       if (p.key === cur.key) li.classList.add('sel');
       li.addEventListener('click', () => selectPeriod(p.key));
@@ -908,39 +906,292 @@ function renderRank() {
   }
 }
 
-function renderHealthRank(list) {
-  if (tab === 'songs') { // Sueño: cada noche del periodo
-    const ns = healthDays().filter((d) => d.sleep && inPeriod(d.date, cur)).reverse();
-    const max = Math.max(1, ...ns.map((d) => d.sleep));
-    const tot = (d) => (d.deep || 0) + (d.rem || 0) + (d.light || 0) || 1;
-    ns.forEach((d, i) => {
-      const stages = d.deep || d.rem ? ` · ${Math.round((100 * (d.deep || 0)) / tot(d))}% prof. · ${Math.round((100 * (d.rem || 0)) / tot(d))}% REM` : '';
-      list.append(row(i + 1, dayLabel(d.date), `${d.bed} → ${d.wake}${stages}${d.rhr ? ` · ${d.rhr} lpm` : ''}`, hm(d.sleep), d.sleep / max, { 'data-artist': '' }));
-    });
-    if (!ns.length) list.append(el('li', 'noimg empty', 'Sin noches registradas en este periodo'));
-  } else if (tab === 'artists') { // Ejercicios de la pulsera, con el entreno de Hevy que les toca
-    const xs = healthEx().filter((x) => inPeriod(x.date, cur)).reverse();
-    const max = Math.max(1, ...xs.map((x) => x.kcal));
-    xs.forEach((x, i) => {
-      const w = hevyFor(x);
-      const extra = [x.km ? `${fmt(x.km)} km` : '', x.hr ? `${x.hr} lpm` : ''].filter(Boolean).join(' · ');
-      const li = row(i + 1, w ? `${x.name} · ${w.title}` : x.name, `${dayLabel(x.date)} ${clock(x.start)} · ${x.minutes} min${extra ? ` · ${extra}` : ''}`, `${num(x.kcal)} kcal`, x.kcal / max, { 'data-artist': x.name });
-      if (x.name === selected) li.classList.add('sel');
-      li.addEventListener('click', () => selectArtist(x.name === selected ? null : x.name));
-      list.append(li);
-    });
-    if (!xs.length) list.append(el('li', 'noimg empty', 'Sin ejercicios en este periodo'));
-  } else {
-    const all = data.periods[gran].slice().reverse();
-    const max = Math.max(1, ...all.map((p) => p.avgSteps || 0));
-    all.forEach((p, i) => {
-      const sub = [p.sleepAvg ? `${hm(p.sleepAvg)} de sueño` : '', p.rhr ? `${p.rhr} lpm` : '', p.exercises ? plural(p.exercises, 'ejercicio', 'ejercicios') : ''].filter(Boolean).join(' · ');
-      const li = row(i + 1, p.label, sub, p.avgSteps ? `${num(p.avgSteps)} pasos/día` : '—', (p.avgSteps || 0) / max, { 'data-artist': '' });
-      if (p.key === cur.key) li.classList.add('sel');
-      li.addEventListener('click', () => selectPeriod(p.key));
-      list.append(li);
+/* ───────────── Estación Health: tarjetas y vistas por tema ───────────── */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}) => { const n = document.createElementNS(SVGNS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); return n; };
+const STAGES = [ // orden fijo; paleta validada sobre el fondo oscuro
+  ['deep', 'Profundo', '#7366f0'], ['light', 'Ligero', '#9a78e6'], ['rem', 'REM', '#1fa8c0'], ['awake', 'Despierto', '#db5c9c'],
+];
+const GOAL_STEPS = 10000;
+const PREV_TXT = { week: 'la semana anterior', month: 'el mes anterior', year: 'el año anterior' };
+const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const hmShort = (min) => (min ? `${Math.floor(min / 60)} h ${pad2(Math.round(min % 60))}` : '');
+const toMin = (t) => (t ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : null);
+const fromNight = (t) => ((toMin(t) - 20 * 60 + 1440) % 1440); // minutos desde las 20:00
+const periodDays = (p) => healthDays().filter((d) => inPeriod(d.date, p));
+const shortDay = (date) => { const d = new Date(`${date}T00:00:00Z`); return `${DIAS_C[(d.getUTCDay() + 6) % 7]} ${d.getUTCDate()}`; };
+
+// Las métricas de las tarjetas, por periodo. `better`: 1 = subir es bueno, -1 = bajar es bueno.
+const HMETRICS = [
+  { key: 'sleep', label: 'Sueño promedio', val: (p) => p.sleepAvg, show: (v) => hmShort(v), unit: '', dfmt: (x) => `${Math.round(Math.abs(x))} min`, better: 1, wide: true },
+  { key: 'rhr', label: 'Pulso en reposo', val: (p) => p.rhr, show: (v) => String(Math.round(v)), unit: 'lpm', dfmt: (x) => `${Math.round(Math.abs(x))} lpm`, better: -1 },
+  { key: 'hrv', label: 'HRV', val: (p) => p.hrv, show: (v) => String(Math.round(v)), unit: 'ms', dfmt: (x) => `${Math.round(Math.abs(x))} ms`, better: 1 },
+  { key: 'steps', label: 'Pasos al día', val: (p) => p.avgSteps, show: (v) => num(v), unit: '', dfmt: null, better: 1 },
+  { key: 'azm', label: 'Minutos en zona', val: (p) => p.azm, perDay: true, show: (v) => num(v), unit: 'min', dfmt: null, better: 1 },
+];
+
+function renderHealthCards(d) {
+  const box = $('hcards');
+  box.replaceChildren();
+  const list = data.periods[gran];
+  const i = list.indexOf(d);
+  const prev = i > 0 ? list[i - 1] : null;
+  const nd = (p) => Math.max(1, periodDays(p).filter((x) => x.steps || x.sleep).length);
+  HMETRICS.forEach((m) => {
+    const card = el('div', `card hc${m.wide ? ' wide' : ''}`);
+    card.append(el('div', 'k', m.label));
+    const v = m.val(d);
+    const rowEl = el('div', 'hrow');
+    const val = el('div', 'v', v ? m.show(v) : 'sin datos');
+    if (v && m.unit) val.append(el('small', null, ` ${m.unit}`));
+    rowEl.append(val);
+    const hist = list.slice(Math.max(0, i - 7), i + 1).map(m.val).filter((x) => x);
+    const sp = spark(hist, m.wide ? 120 : 64, m.wide ? 28 : 20);
+    if (sp) rowEl.append(sp);
+    card.append(rowEl);
+    const pv = prev && m.val(prev);
+    if (v && pv) {
+      // Pasos y minutos en zona: en %, y los minutos se comparan por día (el periodo actual puede ir a medias)
+      const a = m.perDay ? v / nd(d) : v, b = m.perDay ? pv / nd(prev) : pv;
+      const diff = a - b;
+      const txt = m.dfmt ? m.dfmt(diff) : `${Math.abs(Math.round((diff / b) * 100))}%`;
+      const same = m.dfmt ? Math.round(Math.abs(diff)) === 0 : Math.abs(diff / b) < 0.01;
+      const good = diff * m.better > 0;
+      card.append(el('div', `delta ${same ? 'same' : good ? 'up' : 'down'}`, same ? '= igual' : `${diff > 0 ? '▲' : '▼'} ${txt}`));
+    } else {
+      card.append(el('div', 'delta same', prev ? 'sin comparación' : 'primer periodo'));
+    }
+    box.append(card);
+  });
+  box.append(el('p', 'hnote', `Flechas: cambio contra ${PREV_TXT[gran]}. Verde es mejor y naranja peor (el pulso en reposo mejora cuando baja).`));
+}
+
+function renderHealthView() {
+  const box = $('hview');
+  box.replaceChildren();
+  if (!cur) return;
+  if (tab === 'songs') healthSleep(box);
+  else if (tab === 'artists') healthHeart(box);
+  else healthActivity(box);
+}
+
+// Filas de la vista: días del periodo, o meses del año (promedios)
+function healthRows() {
+  const ds = periodDays(cur);
+  if (gran !== 'year') return ds.map((d) => ({ ...d, label: shortDay(d.date) }));
+  const out = [];
+  for (let m = 0; m < 12; m++) {
+    const key = `${cur.key}-${pad2(m + 1)}`;
+    const xs = ds.filter((d) => d.date.startsWith(key));
+    if (!xs.length) continue;
+    const sl = xs.filter((d) => d.sleep);
+    const mean = (f, arr = sl) => { const v = avg(arr.map(f).filter((x) => x != null)); return v == null ? null : Math.round(v); };
+    const clk = (f) => { const v = mean((d) => (f(d) ? fromNight(f(d)) : null)); if (v == null) return ''; const t = (v + 20 * 60) % 1440; return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; };
+    out.push({
+      date: key, label: MES[m], month: true,
+      sleep: mean((d) => d.sleep), deep: mean((d) => d.deep), rem: mean((d) => d.rem), light: mean((d) => d.light), awake: mean((d) => d.awake),
+      bed: clk((d) => d.bed), wake: clk((d) => d.wake),
+      rhr: mean((d) => d.rhr, xs), hrv: mean((d) => d.hrv, xs), steps: mean((d) => d.steps, xs),
     });
   }
+  return out;
+}
+
+function healthEmpty(box, txt) { box.append(el('p', 'hempty', txt)); }
+
+/* Sueño: una barra por noche, de la hora de dormir a la de despertar (eje 8 PM a 12 PM). */
+function healthSleep(box) {
+  const rows = healthRows().filter((d) => d.sleep).reverse();
+  const head = el('div', 'hhead');
+  const stat = (k, v) => { const s = el('div', 'hstat'); s.append(el('span', 'k', k), el('b', null, v || 'sin datos')); return s; };
+  head.append(stat('Dormir', cur.bedAvg), stat('Despertar', cur.wakeAvg), stat('Noches', String(rows.length)));
+  box.append(head);
+  if (!rows.length) { healthEmpty(box, 'Sin noches registradas en este periodo. Si la pulsera no ha sincronizado, abre la app de Fitbit.'); return; }
+  const legend = el('div', 'legend');
+  STAGES.forEach(([, name, col]) => { const s = el('span'); const i = el('i'); i.style.background = col; s.append(i, name); legend.append(s); });
+  box.append(legend);
+  // Eje ajustado al periodo: de la hora más temprana en que te dormiste a la más tarde en que despertaste (horas pares)
+  const ends = rows.map((d) => { const a = fromNight(d.bed); let b = fromNight(d.wake); if (b < a) b = a + d.sleep; return [a, b]; });
+  const t0 = Math.max(0, Math.floor(Math.min(...ends.map((e) => e[0])) / 120) * 120);
+  const t1 = Math.min(18 * 60, Math.ceil(Math.max(...ends.map((e) => e[1])) / 120) * 120);
+  const SPAN = Math.max(240, t1 - t0);
+  const axis = el('div', 'sl-axis');
+  axis.append(el('span'));
+  const ticks = el('div', 'ticks');
+  const step = SPAN > 8 * 60 ? 240 : 120;
+  for (let m = 0; m <= SPAN; m += step) {
+    const h = (20 + (t0 + m) / 60) % 24;
+    const sp = el('span', null, `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`);
+    sp.style.left = `${(m / SPAN) * 100}%`;
+    ticks.append(sp);
+  }
+  axis.append(ticks, el('span'));
+  box.append(axis);
+  box.style.setProperty('--step', `${(step / SPAN) * 100}%`);
+  rows.forEach((d) => {
+    const r = el('button', 'sl-row');
+    r.type = 'button';
+    r.append(el('span', 'lb', d.label));
+    const track = el('span', 'track');
+    const a = Math.max(0, Math.min(SPAN, fromNight(d.bed) - t0));
+    let b = fromNight(d.wake) - t0;
+    if (b < a) b = a + d.sleep; // horario raro (siesta larga): dibuja la duración desde la hora de dormir
+    b = Math.min(SPAN, b);
+    const bar = el('span', 'bar');
+    bar.style.left = `${(a / SPAN) * 100}%`;
+    bar.style.width = `${Math.max(1.5, ((b - a) / SPAN) * 100)}%`;
+    const has = STAGES.some(([k]) => d[k]);
+    if (has) STAGES.forEach(([k, , col]) => { if (!d[k]) return; const seg = el('i'); seg.style.background = col; seg.style.flexGrow = d[k]; bar.append(seg); });
+    else { const seg = el('i'); seg.style.background = '#9a78e6'; seg.style.flexGrow = 1; bar.append(seg); }
+    track.append(bar);
+    r.append(track, el('span', 'val', hmShort(d.sleep)));
+    const detail = `${d.month ? 'Promedio: ' : ''}${d.bed} a ${d.wake}${has ? `. ${STAGES.filter(([k]) => d[k]).map(([k, name]) => `${name} ${hmShort(d[k]) || `${d[k]} min`}`).join(', ')}` : ''}`;
+    r.title = detail;
+    const info = el('span', 'info', detail);
+    info.hidden = true;
+    r.append(info);
+    r.addEventListener('click', () => { info.hidden = !info.hidden; r.classList.toggle('open', !info.hidden); });
+    box.append(r);
+  });
+  box.append(el('p', 'hnote', `Cada barra va de la hora en que te dormiste a la hora en que despertaste. Los colores son la proporción de cada fase en la noche, no el orden en que pasaron.${gran === 'year' ? ' En el año, cada fila es el promedio del mes.' : ''} Toca una fila para ver el detalle.`));
+}
+
+/* Línea simple con su propio eje; toca un punto para ver su valor en el encabezado. */
+function lineChart({ title, unit, rows, val, color, marks, better }) {
+  const wrap = el('div', 'chart');
+  const pts = rows.map((d, i) => ({ d, i, v: val(d) })).filter((p) => p.v != null);
+  const mean = avg(pts.map((p) => p.v));
+  const h = el('div', 'ch-head');
+  const readout = el('span', 'ch-read', pts.length ? `promedio ${Math.round(mean)} ${unit}` : '');
+  h.append(el('span', 'ch-title', title), readout);
+  wrap.append(h);
+  if (pts.length < 2) { wrap.append(el('p', 'hempty', pts.length ? `Un solo dato: ${Math.round(pts[0].v)} ${unit}` : 'Sin datos en este periodo')); return wrap; }
+  const W = 300, H = 120, L = 30, R = 8, T = 10, B = 22;
+  let lo = Math.min(...pts.map((p) => p.v)), hi = Math.max(...pts.map((p) => p.v));
+  const pad = Math.max(1, (hi - lo) * 0.15); lo = Math.floor(lo - pad); hi = Math.ceil(hi + pad);
+  const n = rows.length;
+  const x = (i) => L + (n === 1 ? 0 : (i * (W - L - R)) / (n - 1));
+  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'lc', role: 'img', 'aria-label': `${title}, promedio ${Math.round(mean)} ${unit}` });
+  [lo, Math.round((lo + hi) / 2), hi].forEach((g) => {
+    svg.append(svgEl('line', { x1: L, x2: W - R, y1: y(g), y2: y(g), class: 'grid' }));
+    const t = svgEl('text', { x: L - 5, y: y(g) + 3, class: 'ax', 'text-anchor': 'end' }); t.textContent = g; svg.append(t);
+  });
+  const avgY = y(mean);
+  svg.append(svgEl('line', { x1: L, x2: W - R, y1: avgY, y2: avgY, class: 'avg' }));
+  // marcas de días de gym sobre el eje x
+  if (marks) rows.forEach((d, i) => { if (marks.has(d.date)) svg.append(svgEl('rect', { x: x(i) - 3, y: H - B + 3, width: 6, height: 6, rx: 1.5, class: 'gym' })); });
+  // la línea se corta donde falta un día
+  let seg = [];
+  const flush = () => { if (seg.length > 1) svg.append(svgEl('polyline', { points: seg.join(' '), class: 'ln', stroke: color })); seg = []; };
+  rows.forEach((d, i) => { const v = val(d); if (v == null) flush(); else seg.push(`${x(i)},${y(v)}`); });
+  flush();
+  const first = rows[0], last = rows[n - 1];
+  [[first, L, 'start'], [last, W - R, 'end']].forEach(([d, px, anc]) => { const t = svgEl('text', { x: px, y: H - 4, class: 'ax', 'text-anchor': anc }); t.textContent = d.label; svg.append(t); });
+  const lastP = pts[pts.length - 1];
+  pts.forEach((p) => {
+    const isLast = p === lastP;
+    svg.append(svgEl('circle', { cx: x(p.i), cy: y(p.v), r: isLast ? 3.5 : n > 16 ? 1.8 : 2.6, fill: color, class: 'pt' }));
+    const hit = svgEl('circle', { cx: x(p.i), cy: y(p.v), r: 9, class: 'hit' });
+    const tt = svgEl('title'); tt.textContent = `${p.d.label}: ${Math.round(p.v)} ${unit}`; hit.append(tt);
+    const show = () => { readout.textContent = `${p.d.label}: ${Math.round(p.v)} ${unit}`; };
+    hit.addEventListener('pointerenter', show);
+    hit.addEventListener('click', show);
+    svg.append(hit);
+  });
+  svg.addEventListener('pointerleave', () => { readout.textContent = `promedio ${Math.round(mean)} ${unit}`; });
+  const lt = svgEl('text', { x: Math.min(x(lastP.i) + 6, W - R), y: y(lastP.v) - 7, class: 'lastv', 'text-anchor': x(lastP.i) > W - 40 ? 'end' : 'start' });
+  lt.textContent = Math.round(lastP.v);
+  svg.append(lt);
+  wrap.append(svg);
+  if (better) wrap.append(el('p', 'ch-note', better));
+  return wrap;
+}
+
+/* Corazón: pulso en reposo y HRV, cada uno en su gráfica (escalas distintas, nunca doble eje). */
+function healthHeart(box) {
+  const rows = healthRows();
+  const gym = gran === 'year' ? null : new Set(hevyWorkouts().map((w) => w.date));
+  box.append(lineChart({ title: 'Pulso en reposo', unit: 'lpm', rows, val: (d) => d.rhr, color: '#f472b6', marks: gym, better: 'Más bajo suele ser mejor: el corazón trabaja menos.' }));
+  box.append(lineChart({ title: 'HRV', unit: 'ms', rows, val: (d) => d.hrv, color: '#a78bfa', marks: gym, better: 'Más alto suele ser mejor: el cuerpo está recuperado.' }));
+  if (gym) {
+    const lg = el('div', 'legend');
+    const s = el('span'); const i = el('i', 'sq'); s.append(i, 'Día de gym (Hevy)');
+    const s2 = el('span'); const j = el('i', 'dash'); s2.append(j, 'Promedio del periodo');
+    lg.append(s, s2);
+    box.append(lg);
+  }
+}
+
+/* Actividad: pasos por día contra la meta, y los ejercicios de la pulsera. */
+function healthActivity(box) {
+  const rows = healthRows();
+  const wrap = el('div', 'chart');
+  const h = el('div', 'ch-head');
+  const base = cur.avgSteps ? `promedio ${num(cur.avgSteps)} al día` : '';
+  const readout = el('span', 'ch-read', base);
+  h.append(el('span', 'ch-title', gran === 'year' ? 'Pasos al día, por mes' : 'Pasos por día'), readout);
+  wrap.append(h);
+  if (rows.some((d) => d.steps)) {
+    const W = 300, H = 130, L = 30, R = 8, T = 10, B = 22;
+    const n = rows.length;
+    const max = Math.max(GOAL_STEPS * 1.1, ...rows.map((d) => d.steps || 0));
+    const bw = (W - L - R) / n;
+    const y = (v) => T + (1 - v / max) * (H - T - B);
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'lc', role: 'img', 'aria-label': `Pasos, ${base}` });
+    [0, 5000, 10000, 15000, 20000].filter((g) => g <= max).forEach((g) => {
+      svg.append(svgEl('line', { x1: L, x2: W - R, y1: y(g), y2: y(g), class: g === GOAL_STEPS ? 'goal' : 'grid' }));
+      const t = svgEl('text', { x: L - 5, y: y(g) + 3, class: 'ax', 'text-anchor': 'end' }); t.textContent = g ? `${g / 1000}k` : '0'; svg.append(t);
+    });
+    rows.forEach((d, i) => {
+      const v = d.steps || 0;
+      const bx = L + i * bw + Math.min(1, bw * 0.15);
+      const w = Math.max(1, bw - Math.min(2, bw * 0.3));
+      if (v) svg.append(svgEl('rect', { x: bx, y: y(v), width: w, height: Math.max(1, y(0) - y(v)), rx: Math.min(3, w / 2), class: v >= GOAL_STEPS ? 'st goal-hit' : 'st' }));
+      const hit = svgEl('rect', { x: L + i * bw, y: T, width: bw, height: H - T - B, class: 'hitr' });
+      const tt = svgEl('title'); tt.textContent = `${d.label}: ${num(v)} pasos`; hit.append(tt);
+      const show = () => { readout.textContent = `${d.label}: ${num(v)} pasos`; };
+      hit.addEventListener('pointerenter', show);
+      hit.addEventListener('click', show);
+      svg.append(hit);
+      if (n <= 12 || i % 5 === 0) { const t = svgEl('text', { x: L + i * bw + bw / 2, y: H - 6, class: 'ax', 'text-anchor': 'middle' }); t.textContent = gran === 'week' ? d.label.split(' ')[0] : gran === 'year' ? d.label : d.date.slice(8).replace(/^0/, ''); svg.append(t); }
+    });
+    svg.addEventListener('pointerleave', () => { readout.textContent = base; });
+    wrap.append(svg);
+    const hits = rows.filter((d) => d.steps >= GOAL_STEPS).length;
+    wrap.append(el('p', 'ch-note', gran === 'year' ? 'La línea punteada es la meta de 10,000 pasos.' : `Llegaste a 10,000 pasos ${plural(hits, 'día', 'días')} de ${rows.length} (barras rosas). La línea punteada es la meta.`));
+  } else wrap.append(el('p', 'hempty', 'Sin pasos en este periodo'));
+  box.append(wrap);
+
+  box.append(el('h3', 'hsub', gran === 'year' ? 'Ejercicios del año' : 'Ejercicios'));
+  if (gran === 'year') { // un año tiene cientos: resumen por tipo
+    cur.topTypes.forEach((t) => box.append(exCard(t.name, plural(t.count, 'sesión', 'sesiones'), [[hmShort(t.minutes) || `${t.minutes} min`, 'tiempo'], [num(t.kcal), 'kcal']], t.name)));
+    if (!cur.topTypes.length) healthEmpty(box, 'Sin ejercicios este año');
+    return;
+  }
+  const xs = healthEx().filter((x) => inPeriod(x.date, cur)).reverse();
+  xs.forEach((x) => {
+    const w = hevyFor(x);
+    const stats = [[String(x.minutes), 'min'], [x.km ? fmt(x.km) : '', 'km'], [x.hr ? String(x.hr) : '', 'lpm'], [num(x.kcal), 'kcal']];
+    box.append(exCard(x.name, `${dayLabel(x.date)}, ${clock(x.start)}`, stats, x.name, w && w.title));
+  });
+  if (!xs.length) healthEmpty(box, 'Sin ejercicios en este periodo');
+}
+
+function exCard(name, when, stats, type, routine) {
+  const c = el('button', 'excard');
+  c.type = 'button';
+  if (type === selected) c.classList.add('sel');
+  const l = el('span', 'exl');
+  const t = el('span', 'exn', name);
+  l.append(t);
+  if (routine) l.append(el('span', 'pill', routine));
+  l.append(el('span', 'exw', when));
+  const r = el('span', 'exs');
+  stats.forEach(([v, k]) => { const s = el('span', v ? 'xs' : 'xs off'); s.append(el('b', null, v || '0'), el('small', null, k)); r.append(s); });
+  c.append(l, r);
+  c.addEventListener('click', () => selectArtist(type === selected ? null : type));
+  return c;
 }
 
 function renderFocus() {
@@ -949,7 +1200,7 @@ function renderFocus() {
     const t = cur && selected ? cur.topTypes.find((x) => x.name === selected) : null;
     box.hidden = !t;
     if (!t) return;
-    $('focus-title').textContent = `${t.name} · ${plural(t.count, 'sesión', 'sesiones')}`;
+    $('focus-title').textContent = `${t.name}, ${plural(t.count, 'sesión', 'sesiones')}`;
     const ul = $('focus-list');
     ul.replaceChildren();
     const xs = healthEx().filter((x) => x.name === t.name && inPeriod(x.date, cur));
@@ -970,7 +1221,7 @@ function renderFocus() {
     const e = cur && selected ? cur.topExercises.find((x) => x.name === selected) : null;
     box.hidden = !e;
     if (!e) return;
-    $('focus-title').textContent = `${e.name} · ${e.sets} series`;
+    $('focus-title').textContent = `${e.name}, ${e.sets} series`;
     const ul = $('focus-list');
     ul.replaceChildren();
     [['Mejor serie', e.bestKg ? `${e.bestKg} kg × ${e.bestReps}` : `${e.bestReps} reps`], ['Reps totales', String(e.reps)], ['Volumen', kg(e.volume)], ['Entrenos', String(e.workouts)]]
@@ -982,7 +1233,7 @@ function renderFocus() {
   const a = cur && selected ? cur.topArtists.find((x) => x.name === selected) : null;
   box.hidden = !a;
   if (!a) return;
-  $('focus-title').textContent = `${a.name} · ${a.plays} rep.`;
+  $('focus-title').textContent = `${a.name}, ${a.plays} rep.`;
   const ul = $('focus-list');
   ul.replaceChildren();
   a.songs.forEach((s) => {
@@ -1013,17 +1264,11 @@ function fillHud(d) {
   $('week-label').textContent = d.label;
   const cov = $('v-song-cover');
   cov.replaceChildren();
-  if (active === 'health') {
-    $('k-minutes').textContent = gran === 'year' ? 'Pasos al día' : 'Pasos';
-    $('k-plays').textContent = 'Sueño promedio';
-    $('k-artist').textContent = 'Pulso en reposo · HRV';
-    $('k-song').textContent = 'Último ejercicio';
-    countUp($('v-minutes'), gran === 'year' ? d.avgSteps || 0 : d.steps);
-    $('v-plays').textContent = hm(d.sleepAvg);
-    $('v-artist').textContent = d.rhr ? `${d.rhr} lpm${d.hrv ? ` · ${fmt(d.hrv)} ms` : ''}` : '—';
-    const x = d.sessions[0];
-    $('v-song').textContent = x ? x.name : '—';
-    $('v-song-artist').textContent = x ? `${x.label} · ${x.minutes} min${x.hr ? ` · ${x.hr} lpm` : ''}` : '';
+  const hl = active === 'health';
+  $('cards').hidden = hl;
+  $('hcards').hidden = !hl;
+  if (hl) {
+    renderHealthCards(d);
   } else if (active === 'hevy') {
     $('k-minutes').textContent = 'Volumen (kg)';
     $('k-plays').textContent = 'Entrenos';
@@ -1034,7 +1279,7 @@ function fillHud(d) {
     $('v-artist').textContent = d.topExercise ? d.topExercise.name : '—';
     const w = d.sessions[0];
     $('v-song').textContent = w ? w.title : '—';
-    $('v-song-artist').textContent = w ? `${w.label} · ${w.minutes} min · ${w.sets} series` : '';
+    $('v-song-artist').textContent = w ? `${w.label}, ${w.minutes} min, ${w.sets} series` : '';
   } else {
     $('k-minutes').textContent = 'Minutos escuchados';
     $('k-plays').textContent = 'Reproducciones';
@@ -1052,7 +1297,7 @@ function fillHud(d) {
 
 function setTabLabels() {
   const names = active === 'hevy' ? { songs: 'Ejercicios', artists: 'Entrenos', history: 'Historial' }
-    : active === 'health' ? { songs: 'Sueño', artists: 'Ejercicios', history: 'Historial' }
+    : active === 'health' ? { songs: 'Sueño', artists: 'Corazón', history: 'Actividad' }
     : { songs: 'Canciones', artists: 'Artistas', history: 'Historial' };
   document.querySelectorAll('.tabs button').forEach((b) => { b.textContent = names[b.dataset.tab]; });
 }
@@ -1065,7 +1310,7 @@ function updateAlert() {
     const days = ls ? Math.floor((Date.parse(`${dsets.health.today}T00:00:00Z`) - Date.parse(`${ls}T00:00:00Z`)) / 86400000) : Infinity;
     box.hidden = days <= 2;
     $('alert-btn').hidden = true;
-    if (days > 2) $('alert-text').textContent = ls ? `La Charge 6 no sincroniza desde el ${ls.slice(8)}/${ls.slice(5, 7)} · abre la app de Fitbit` : 'Sin datos de la pulsera todavía';
+    if (days > 2) $('alert-text').textContent = ls ? `La Charge 6 no sincroniza desde el ${ls.slice(8)}/${ls.slice(5, 7)}. Abre la app de Fitbit` : 'Sin datos de la pulsera todavía';
     return;
   }
   $('alert-btn').hidden = false;
@@ -1075,7 +1320,7 @@ function updateAlert() {
   if (!show) return;
   const lw = dsets.hevy && dsets.hevy.lastWorkout;
   const ago = h === Infinity ? 'nunca' : h < 48 ? 'ayer' : `hace ${Math.floor(h / 24)} días`;
-  $('alert-text').textContent = `Hevy sin actualizar · última subida ${ago}${lw ? ` · último entreno ${lw.date.slice(8)}/${lw.date.slice(5, 7)}` : ''}`;
+  $('alert-text').textContent = `Hevy sin actualizar. Última subida ${ago}${lw ? `, último entreno ${lw.date.slice(8)}/${lw.date.slice(5, 7)}` : ''}`;
 }
 
 function setCredit() {
@@ -1088,7 +1333,7 @@ function setCredit() {
   let extra = '';
   if (data && data.since) {
     const s0 = new Date(`${data.since}T00:00:00Z`);
-    extra = ` · Historial desde la semana del ${s0.getUTCDate()} ${MES[s0.getUTCMonth()]} ${s0.getUTCFullYear()}`;
+    extra = `. Historial desde la semana del ${s0.getUTCDate()} ${MES[s0.getUTCMonth()]} ${s0.getUTCFullYear()}`;
   }
   c.append('Datos de ', a, extra);
 }
@@ -1160,7 +1405,7 @@ function renderTimeline() {
   track.setAttribute('aria-valuetext', cur ? cur.label : '');
   $('tl-label').textContent = cur ? cur.label : '';
   const open = slots.filter((x) => !x.locked).length;
-  $('tl-note').textContent = open < slots.length ? `${slots.length - open} bloqueados · se abren conforme se llena el historial` : '';
+  $('tl-note').textContent = open < slots.length ? `${slots.length - open} bloqueados, se abren conforme se llena el historial` : '';
   document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.gran === gran)));
 }
 
@@ -1249,7 +1494,7 @@ function showTip(obj, x, y) {
   tip.replaceChildren();
   const u = obj.userData;
   if (u.kind === 'planet') {
-    tip.append(el('b', null, u.planet === 'health' ? 'Estación Health' : `Planeta ${PLANETS[u.planet].name}`), el('span', null, u.planet === 'health' ? 'sueño, pulso y pasos · toca para entrar' : 'toca para entrar'));
+    tip.append(el('b', null, u.planet === 'health' ? 'Estación Health' : `Planeta ${PLANETS[u.planet].name}`), el('span', null, u.planet === 'health' ? 'Sueño, pulso y pasos. Toca para entrar' : 'toca para entrar'));
   } else if (u.kind === 'artist') {
     const per = active === 'hevy' ? plural(u.plays, 'serie', 'series') : active === 'health' ? plural(u.plays, 'sesión', 'sesiones') : plural(u.plays, 'reproducción', 'reproducciones');
     tip.append(el('b', null, u.name), el('span', null, `${per} en este periodo`));
@@ -1357,7 +1602,7 @@ function setMode(next) {
   $('brand-sub').textContent = next === 'system' ? 'SISTEMA ALVARO' : P().sub;
   const hint = $('hint');
   hint.classList.remove('gone');
-  hint.textContent = next === 'system' ? 'Toca un planeta o el agujero negro para entrar' : 'Arrastra para girar · toca una luna o una barra';
+  hint.textContent = next === 'system' ? 'Toca un planeta o el agujero negro para entrar' : (active === 'health' ? 'Toca una luna para ver ese ejercicio' : 'Arrastra para girar, toca una luna o una barra');
   if (next === 'system' && selected) selectArtist(null);
   updateAlert();
 }

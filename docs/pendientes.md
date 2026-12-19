@@ -10,7 +10,7 @@
 - **ACC-006 · Confirmar en vivo**: contraste de hologramas, pellizco/zoom en iPhone, cohetes y vista Entrenos.
 - **ACC-007 · Planetas futuros.** Strava (API con suscripción, Single Player Mode), Garmin, lectura (Goodreads, Fable).
 - **ACC-009 · Constelaciones con hora.** Ya hay horas exactas en las tres fuentes (`played_at` de Spotify, inicio de Hevy, `exercises[].start` y sueño de Health). Ideas: qué sonaba en el pico de pulso, sueño en días de gym vs. sin gym, pulso por minuto durante cada entreno (`heart-rate/dataPoints:rollUp` con `windowSize: 60s`, máx. 14 días).
-- **ACC-010 · Confirmar en vivo la estación Health** (cámara, barras alrededor del disco, alerta de la Charge 6).
+- **ACC-010 · Confirmar en vivo la estación Health** (tarjetas, pestañas Sueño / Corazón / Actividad en iPhone, alerta de la Charge 6).
 - **ACC-008 · Atajo de Hevy.** Confirmar *Show in Share Sheet* (Receive: Files) y *Add to Home Screen*.
 
 ## Cerrados

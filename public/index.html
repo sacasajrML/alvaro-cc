@@ -15,7 +15,7 @@
 
   <main class="hud">
     <header class="brand">
-      <div class="brand-mark">ALVARO<span>·</span>CC</div>
+      <div class="brand-mark">ALVARO<span>CC</span></div>
       <div class="brand-sub" id="brand-sub">SISTEMA ALVARO</div>
     </header>
 
@@ -43,12 +43,13 @@
 
     <section class="panel left" aria-label="Resumen de la semana">
       <h2><span id="period-kind">Semana</span> <small id="week-label">—</small></h2>
-      <div class="cards">
+      <div class="cards" id="cards">
         <div class="card"><div class="k" id="k-minutes">Minutos escuchados</div><div class="v big" id="v-minutes">—</div></div>
         <div class="card"><div class="k" id="k-plays">Reproducciones</div><div class="v" id="v-plays">—</div></div>
         <div class="card wide"><div class="k" id="k-artist">Artista top</div><div class="v" id="v-artist">—</div></div>
         <div class="card wide song"><div class="cover" id="v-song-cover"></div><div><div class="k" id="k-song">Canción top</div><div class="v" id="v-song">—</div><div class="s" id="v-song-artist"></div></div></div>
       </div>
+      <div class="cards hcards" id="hcards" hidden></div>
       <div class="focus" id="focus" hidden>
         <h3 id="focus-title"></h3>
         <ul class="rank" id="focus-list"></ul>
@@ -62,6 +63,7 @@
         <button role="tab" aria-selected="false" data-tab="history">Historial</button>
       </div>
       <ol class="rank" id="rank-list"></ol>
+      <div class="hview" id="hview" hidden></div>
     </section>
 
     <nav class="modules" aria-label="Módulos">

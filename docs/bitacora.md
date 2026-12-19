@@ -25,3 +25,10 @@
 - Al conectar, la Charge 6 no sincronizaba desde el 12 dic (los pasos recientes venían del iPhone).
 - Todos los workflows quedaron en el folder `Alvaro-CC` de n8n.
 
+## 2026-12-19 (tarde): Rediseño de la estación Health
+
+- Feedback de Álvaro: fuera los "·" ("pasamos de em dashes a em dots"), los valores dobles no se alinean, y las barras 3D alrededor del agujero negro no se entienden (sin etiquetas hasta pasar el mouse, no sirven en mobile).
+- Izquierda: una métrica por tarjeta con flecha de cambio (verde = mejor, el pulso en reposo mejora al bajar) y mini tendencia de los últimos 8 periodos.
+- Derecha: *Sueño* / *Corazón* / *Actividad* (gráficas en HTML/SVG, tocar muestra el valor; sirve en mobile). Paleta de fases validada con el validador de dataviz sobre el fondo oscuro.
+- Se quitaron los "·" y em dashes de textos en todo el dashboard (logo: ALVARO CC).
+

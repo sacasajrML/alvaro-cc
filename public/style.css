@@ -209,3 +209,86 @@ h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing:
 .bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: #fbf7ff; }
 .bubble.out { opacity: 0; }
 .bubble.pinned { outline: 2px solid var(--magenta); }
+
+/* Estación Health: una métrica por tarjeta, y vistas por tema (Sueño, Corazón, Actividad) */
+.hcards .card { display: flex; flex-direction: column; gap: 4px; }
+.hcards .hrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.hcards .v { margin-top: 2px; font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hcards .wide .v { font-size: 30px; color: #f9a8d4; text-shadow: 0 0 18px rgba(244, 114, 182, .35); }
+.hcards .v small { font-size: 12px; font-weight: 600; color: var(--dim); }
+.hcards .spark polyline { stroke: #f472b6; }
+.hcards .spark circle { fill: #f9a8d4; }
+.hcards .delta { text-align: left; min-width: 0; white-space: normal; font-weight: 600; font-size: 10.5px; line-height: 1.3; }
+.hcards .delta.same { color: var(--dim); }
+.hnote { grid-column: span 2; margin: 2px 0 0; font-size: 11px; line-height: 1.45; color: var(--dim); }
+.hview .hnote { margin-top: 12px; }
+.hempty { margin: 8px 0; font-size: 12px; color: var(--dim); line-height: 1.45; }
+
+.hhead { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.hstat { padding: 8px 10px; border: 1px solid rgba(168, 85, 247, .22); background: rgba(40, 14, 84, .35); }
+.hstat b { display: block; margin-top: 4px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 10px; font-size: 11px; color: var(--dim); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.legend i.sq { background: #4aa8ff; }
+.legend i.dash { width: 14px; height: 0; border-top: 1.5px dashed rgba(239, 231, 255, .5); border-radius: 0; }
+
+.sl-axis, .sl-row { display: grid; grid-template-columns: 50px 1fr 46px; gap: 8px; align-items: center; }
+.sl-axis .ticks { position: relative; height: 14px; font: 9px var(--mono); color: var(--dim); }
+.sl-axis .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.sl-axis .ticks span:first-child { transform: none; }
+.sl-axis .ticks span:last-child { transform: translateX(-100%); }
+.sl-row { width: 100%; padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sl-row:hover, .sl-row.open { background: rgba(168, 85, 247, .1); }
+.sl-row .lb { font: 600 11px var(--mono); color: var(--text); white-space: nowrap; }
+.sl-row .val { font: 600 11px var(--mono); color: var(--dim); text-align: right; white-space: nowrap; }
+.sl-row .track { position: relative; height: 12px; background: linear-gradient(90deg, rgba(168, 85, 247, .22) 0 1px, transparent 1px) 0 0 / var(--step, 25%) 100% repeat-x; }
+.sl-row .bar { position: absolute; top: 0; bottom: 0; display: flex; gap: 2px; }
+.sl-row .bar i { display: block; min-width: 2px; height: 100%; }
+.sl-row .bar i:first-child { border-radius: 4px 0 0 4px; }
+.sl-row .bar i:last-child { border-radius: 0 4px 4px 0; }
+.sl-row .bar i:only-child { border-radius: 4px; }
+.sl-row .info { grid-column: 1 / -1; font-size: 11.5px; color: var(--dim); padding: 2px 0 4px; line-height: 1.4; }
+
+.chart { margin-bottom: 16px; }
+.ch-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.ch-title { font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
+.ch-read { font: 11px var(--mono); color: var(--dim); text-align: right; }
+.ch-note { margin: 2px 0 0; font-size: 11px; color: var(--dim); line-height: 1.4; }
+.lc { width: 100%; height: auto; display: block; overflow: visible; }
+.lc .grid { stroke: rgba(168, 85, 247, .16); stroke-width: 1; }
+.lc .avg { stroke: rgba(239, 231, 255, .45); stroke-width: 1; stroke-dasharray: 3 3; }
+.lc .goal { stroke: #f9a8d4; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.lc .ax { font: 8.5px var(--mono); fill: var(--dim); }
+.lc .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lc .pt { stroke: #1c0d38; stroke-width: 1.5; }
+.lc .hit, .lc .hitr { fill: transparent; cursor: pointer; }
+.lc .hitr:hover { fill: rgba(168, 85, 247, .12); }
+.lc .lastv { font: 700 10px var(--mono); fill: var(--text); }
+.lc .gym { fill: #4aa8ff; }
+.lc .st { fill: #a78bfa; }
+.lc .st.goal-hit { fill: #f472b6; }
+
+.hsub { margin-top: 6px; color: #f9a8d4; }
+.excard {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; padding: 9px 10px;
+  border: 1px solid rgba(168, 85, 247, .22); background: rgba(40, 14, 84, .35); color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.excard:hover { border-color: var(--violet); }
+.excard.sel { border-color: #f472b6; background: rgba(244, 114, 182, .12); }
+.exl { min-width: 0; }
+.exn { display: block; font-weight: 600; font-size: 14px; }
+.exw { display: block; margin-top: 2px; font-size: 11.5px; color: var(--dim); }
+.pill { padding: 1px 6px; font: 600 10px var(--mono); color: #bfdbfe; border: 1px solid rgba(74, 168, 255, .5); border-radius: 8px; white-space: nowrap; }
+.exs { display: flex; gap: 10px; flex: none; }
+.xs { display: flex; flex-direction: column; align-items: flex-end; min-width: 30px; }
+.xs b { font: 700 13px var(--mono); font-variant-numeric: tabular-nums; }
+.xs small { font: 9px var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+.in-health .panel.left, .in-health .panel.right { width: 360px; }
+.hcards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.hcards .card { min-width: 0; }
+.pill { display: inline-block; margin: 3px 0 0; }
+.exl { flex: 1; }
+@media (max-width: 860px) { .in-health .panel.left, .in-health .panel.right { width: auto; } }
+.xs.off { visibility: hidden; }
+.hcards .hrow { flex-wrap: wrap; }

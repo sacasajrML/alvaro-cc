@@ -8,10 +8,14 @@
 - **ACC-004 · Importar historial extendido de Spotify** cuando llegue el correo (pedido el 14 dic 2026; datos de cuenta ≤5 días, extendido ≤30 días). Importar a `spotify_plays` para tener años de historia.
 - **ACC-005 · Ajustar playlists.** "Static Hearts Alt Rock" tiene ~630 canciones: considerar partirla. 264 quedaron en "Por Revisar".
 - **ACC-006 · Confirmar en vivo**: contraste de hologramas, pellizco/zoom en iPhone, cohetes y vista Entrenos.
-- **ACC-007 · Planetas futuros.** Strava (API con suscripción, Single Player Mode) y Google Health (sucesor de Fitbit, scopes restringidos) como "estación central" en el agujero negro.
+- **ACC-007 · Planetas futuros.** Strava (API con suscripción, Single Player Mode), Garmin, lectura (Goodreads, Fable).
+- **ACC-009 · Constelaciones con hora.** Ya hay horas exactas en las tres fuentes (`played_at` de Spotify, inicio de Hevy, `exercises[].start` y sueño de Health). Ideas: qué sonaba en el pico de pulso, sueño en días de gym vs. sin gym, pulso por minuto durante cada entreno (`heart-rate/dataPoints:rollUp` con `windowSize: 60s`, máx. 14 días).
+- **ACC-010 · Confirmar en vivo la estación Health** (cámara, barras alrededor del disco, alerta de la Charge 6).
 - **ACC-008 · Atajo de Hevy.** Confirmar *Show in Share Sheet* (Receive: Files) y *Add to Home Screen*.
 
 ## Cerrados
+
+- Google Health (Fitbit) conectado: workflow diario, tablas, estación central en el agujero negro y Fitbit dentro de *Entrenos* de Hevy (19 dic 2026).
 
 - Spotify Logger, Datos diarios, correo semanal, dashboard en Cloudflare con Access (14 dic 2026).
 - Planeta Hevy + agujero negro + alerta + atajo iOS + vista Entrenos (14 dic 2026).

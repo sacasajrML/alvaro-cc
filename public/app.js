@@ -331,6 +331,12 @@ bhGroup.add(lens);
 const bhGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,150,70,0.45)', 'rgba(255,110,40,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
 bhGlow.scale.set(34, 34, 1);
 bhGroup.add(bhGlow);
+// Estación central (Google Health): una esfera invisible para poder tocar el agujero negro
+const bhHit = new THREE.Mesh(new THREE.SphereGeometry(BH_R * 2.2, 16, 12), new THREE.MeshBasicMaterial({ visible: false }));
+bhHit.userData = { kind: 'planet', planet: 'health' };
+bhGroup.add(bhHit);
+const HEALTH = 0xf472b6;
+const IDQ = new THREE.Quaternion();
 
 /* Etiquetas de texto en el espacio */
 function label(text, color, scale) {
@@ -362,10 +368,15 @@ root.add(planetLabel);
 const hevyLabel = label('HEVY', '#7cc4ff', 1.4);
 hevyLabel.position.set(0, 3.4, 0);
 hevyRoot.add(hevyLabel);
+const healthLabel = label('HEALTH', '#f9a8d4', 1.4);
+healthLabel.position.set(0, 5.2, 0);
+system.add(healthLabel);
 
 const PLANETS = {
   spotify: { root, mesh: planet, label: planetLabel, radius: 2, unit: 'min', name: 'Spotify', sub: 'PLANETA 01 — SPOTIFY' },
   hevy: { root: hevyRoot, mesh: hevyPlanet, label: hevyLabel, radius: 1.7, unit: 'kg', name: 'Hevy', sub: 'PLANETA 02 — HEVY' },
+  // El agujero negro: barras de pie alrededor del disco, lunas más afuera y cámara más lejos
+  health: { root: bhGroup, mesh: bhHit, label: healthLabel, radius: DISK_OUT + 0.6, unit: 'pasos', name: 'Health', sub: 'ESTACIÓN CENTRAL — GOOGLE HEALTH', ring: true, moonR: DISK_OUT + 2.2, cam: 2.4 },
 };
 let active = 'spotify';
 const P = () => PLANETS[active];
@@ -412,19 +423,25 @@ function buildBars(buckets) {
   clearBars();
   const n = buckets.length;
   const max = Math.max(1, ...buckets.map((d) => d.minutes));
-  const w = n > 12 ? 0.08 : n > 7 ? 0.12 : 0.17;
+  const ringed = P().ring; // Health: barras de pie en un anillo alrededor del disco de acreción
+  const k = ringed ? 2.6 : 1;
+  const col = ringed ? HEALTH : GREEN;
+  const w = (n > 12 ? 0.08 : n > 7 ? 0.12 : 0.17) * k;
   buckets.forEach((d, i) => {
     if (!d.minutes) return;
     const a = (i / n) * Math.PI * 2 + 0.3;
-    const h = 0.12 + (d.minutes / max) * 1.25;
+    const h = (0.12 + (d.minutes / max) * 1.25) * k;
     const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(w, 1, w),
-      new THREE.MeshStandardMaterial({ color: GREEN, emissive: GREEN, emissiveIntensity: 0.7, roughness: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, roughness: 0.4 }),
     );
     mesh.scale.y = h;
-    mesh.position.copy(dir).multiplyScalar(P().radius + 0.02 + h / 2);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    if (ringed) mesh.position.copy(dir).multiplyScalar(P().radius).setY(h / 2);
+    else {
+      mesh.position.copy(dir).multiplyScalar(P().radius + 0.02 + h / 2);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    }
     mesh.userData = { kind: 'day', label: d.label, minutes: d.minutes, unit: P().unit };
     P().root.add(mesh);
     bars.push(mesh);
@@ -617,7 +634,7 @@ scene.add(holoGroup);
 function buildMoons(artists) {
   clearMoons();
   artists.slice(0, 5).forEach((a, i) => {
-    const radius = 3.5 + i * 0.85;
+    const radius = P().moonR ? P().moonR + i * 1.4 : 3.5 + i * 0.85;
     const tilt = new THREE.Group();
     tilt.rotation.x = (i % 2 ? 1 : -1) * (0.18 + i * 0.07);
     tilt.rotation.z = i * 0.35;
@@ -632,7 +649,7 @@ function buildMoons(artists) {
     }
     tilt.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.28 })));
 
-    const size = 0.16 + Math.sqrt(a.plays) * 0.08;
+    const size = (0.16 + Math.sqrt(a.plays) * 0.08) * (P().moonR ? 1.8 : 1);
     const mat = moonMaterial(i + 1);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 48, 32), mat);
     mesh.position.x = radius;
@@ -788,6 +805,12 @@ function renderWorkoutDetail(w, box) {
     head.append(el('span', 't', 'Primera vez que registras esta rutina'), el('span', 'p', kg(w.vol)));
   }
   ul.append(head);
+  fitbitFor(w).forEach((x) => { // lo que midió la Charge 6 a la misma hora
+    const li = el('li', 'sub noimg fit');
+    li.title = `Charge 6 · ${clock(x.start)}–${clock(x.end)}${x.azm ? ` · ${x.azm} min en zona` : ''}`;
+    li.append(el('span', 't', `❤ ${x.name} · ${clock(x.start)}`), el('span', 'p', [x.hr ? `${x.hr} lpm` : '', `${num(x.kcal)} kcal`].filter(Boolean).join(' · ')));
+    ul.append(li);
+  });
   w.ex.forEach((e) => {
     const pe = prev && prev.ex.find((x) => x.n === e.n);
     const [cls, txt] = deltaOf(e.s, pe && pe.s);
@@ -804,16 +827,41 @@ function renderWorkoutDetail(w, box) {
   box.hidden = false;
 }
 
+/* ───────────── Google Health (Fitbit): sueño, pulso, pasos y ejercicios ───────────── */
+const OFF = -6 * 3600 * 1000;
+const healthDays = () => (dsets.health && dsets.health.days) || [];
+const healthEx = () => (dsets.health && dsets.health.exercises) || [];
+const hm = (min) => (min ? `${Math.floor(min / 60)} h ${pad2(Math.round(min % 60))} min` : '—');
+const num = (n) => Math.round(n).toLocaleString('es-HN');
+const DIAS_C = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const dayLabel = (date) => { const d = new Date(`${date}T00:00:00Z`); return `${DIAS_C[(d.getUTCDay() + 6) % 7]} ${d.getUTCDate()} ${MES[d.getUTCMonth()]}`; };
+const clock = (iso) => { const d = new Date(Date.parse(iso) + OFF); return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`; };
+
+function inPeriod(date, period) {
+  if (!period) return false;
+  if (gran === 'week') return date >= period.key && date <= isoUTC(new Date(Date.parse(`${period.key}T00:00:00Z`) + 6 * 86400000));
+  return date.startsWith(period.key);
+}
+
+// Hevy da los detalles (ejercicios, series); la Charge 6 da el cuerpo (pulso, calorías). Se empatan por horario.
+const hevySpan = (w) => { const s = Date.parse(`${w.id}:00Z`) - OFF; return [s, s + w.minutes * 60000]; };
+const exSpan = (x) => [Date.parse(x.start), Date.parse(x.end)];
+const overlaps = ([a, b], [c, d]) => Math.min(b, d) - Math.max(a, c) > 5 * 60000;
+const fitbitFor = (w) => healthEx().filter((x) => overlaps(hevySpan(w), exSpan(x)));
+const hevyFor = (x) => hevyWorkouts().find((w) => overlaps(hevySpan(w), exSpan(x)));
+
 const moonList = (c) => (active === 'hevy'
   ? c.topExercises.map((e) => ({ name: e.name, plays: e.sets, image: '' }))
+  : active === 'health' ? c.topTypes.map((t) => ({ name: t.name, plays: t.count, image: '' }))
   : c.topArtists);
-const moonTab = () => (active === 'hevy' ? 'songs' : 'artists');
+const moonTab = () => (active === 'spotify' ? 'artists' : active === 'health' ? 'artists' : 'songs');
 
 function renderRank() {
   const list = $('rank-list');
   list.replaceChildren();
   if (!cur) return;
   const hv = active === 'hevy';
+  if (active === 'health') { renderHealthRank(list); return; }
   if (tab === 'songs' && hv) {
     const max = Math.max(1, ...cur.topExercises.map((e) => e.sets));
     cur.topExercises.forEach((e, i) => {
@@ -860,8 +908,57 @@ function renderRank() {
   }
 }
 
+function renderHealthRank(list) {
+  if (tab === 'songs') { // Sueño: cada noche del periodo
+    const ns = healthDays().filter((d) => d.sleep && inPeriod(d.date, cur)).reverse();
+    const max = Math.max(1, ...ns.map((d) => d.sleep));
+    const tot = (d) => (d.deep || 0) + (d.rem || 0) + (d.light || 0) || 1;
+    ns.forEach((d, i) => {
+      const stages = d.deep || d.rem ? ` · ${Math.round((100 * (d.deep || 0)) / tot(d))}% prof. · ${Math.round((100 * (d.rem || 0)) / tot(d))}% REM` : '';
+      list.append(row(i + 1, dayLabel(d.date), `${d.bed} → ${d.wake}${stages}${d.rhr ? ` · ${d.rhr} lpm` : ''}`, hm(d.sleep), d.sleep / max, { 'data-artist': '' }));
+    });
+    if (!ns.length) list.append(el('li', 'noimg empty', 'Sin noches registradas en este periodo'));
+  } else if (tab === 'artists') { // Ejercicios de la pulsera, con el entreno de Hevy que les toca
+    const xs = healthEx().filter((x) => inPeriod(x.date, cur)).reverse();
+    const max = Math.max(1, ...xs.map((x) => x.kcal));
+    xs.forEach((x, i) => {
+      const w = hevyFor(x);
+      const extra = [x.km ? `${fmt(x.km)} km` : '', x.hr ? `${x.hr} lpm` : ''].filter(Boolean).join(' · ');
+      const li = row(i + 1, w ? `${x.name} · ${w.title}` : x.name, `${dayLabel(x.date)} ${clock(x.start)} · ${x.minutes} min${extra ? ` · ${extra}` : ''}`, `${num(x.kcal)} kcal`, x.kcal / max, { 'data-artist': x.name });
+      if (x.name === selected) li.classList.add('sel');
+      li.addEventListener('click', () => selectArtist(x.name === selected ? null : x.name));
+      list.append(li);
+    });
+    if (!xs.length) list.append(el('li', 'noimg empty', 'Sin ejercicios en este periodo'));
+  } else {
+    const all = data.periods[gran].slice().reverse();
+    const max = Math.max(1, ...all.map((p) => p.avgSteps || 0));
+    all.forEach((p, i) => {
+      const sub = [p.sleepAvg ? `${hm(p.sleepAvg)} de sueño` : '', p.rhr ? `${p.rhr} lpm` : '', p.exercises ? plural(p.exercises, 'ejercicio', 'ejercicios') : ''].filter(Boolean).join(' · ');
+      const li = row(i + 1, p.label, sub, p.avgSteps ? `${num(p.avgSteps)} pasos/día` : '—', (p.avgSteps || 0) / max, { 'data-artist': '' });
+      if (p.key === cur.key) li.classList.add('sel');
+      li.addEventListener('click', () => selectPeriod(p.key));
+      list.append(li);
+    });
+  }
+}
+
 function renderFocus() {
   const box = $('focus');
+  if (active === 'health') {
+    const t = cur && selected ? cur.topTypes.find((x) => x.name === selected) : null;
+    box.hidden = !t;
+    if (!t) return;
+    $('focus-title').textContent = `${t.name} · ${plural(t.count, 'sesión', 'sesiones')}`;
+    const ul = $('focus-list');
+    ul.replaceChildren();
+    const xs = healthEx().filter((x) => x.name === t.name && inPeriod(x.date, cur));
+    const hrs = xs.filter((x) => x.hr).map((x) => x.hr);
+    const km = xs.reduce((a, x) => a + (x.km || 0), 0);
+    [['Tiempo', hm(t.minutes)], ['Calorías', `${num(t.kcal)} kcal`], ['Pulso promedio', hrs.length ? `${Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length)} lpm` : '—'], ...(km ? [['Distancia', `${fmt(km)} km`]] : [])]
+      .forEach(([k, v]) => { const li = el('li', 'sub noimg'); li.append(el('span', 't', k), el('span', 'p', v)); ul.append(li); });
+    return;
+  }
   if (active === 'hevy') {
     if (tab === 'artists') { // Entrenos: detalle del entreno abierto (por defecto, el más reciente del periodo)
       const ws = workoutsIn(cur);
@@ -907,7 +1004,7 @@ function setTab(next) {
   tab = next;
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === next)));
   renderRank();
-  if (active === 'hevy') renderFocus();
+  if (active !== 'spotify') renderFocus();
 }
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
@@ -916,7 +1013,18 @@ function fillHud(d) {
   $('week-label').textContent = d.label;
   const cov = $('v-song-cover');
   cov.replaceChildren();
-  if (active === 'hevy') {
+  if (active === 'health') {
+    $('k-minutes').textContent = gran === 'year' ? 'Pasos al día' : 'Pasos';
+    $('k-plays').textContent = 'Sueño promedio';
+    $('k-artist').textContent = 'Pulso en reposo · HRV';
+    $('k-song').textContent = 'Último ejercicio';
+    countUp($('v-minutes'), gran === 'year' ? d.avgSteps || 0 : d.steps);
+    $('v-plays').textContent = hm(d.sleepAvg);
+    $('v-artist').textContent = d.rhr ? `${d.rhr} lpm${d.hrv ? ` · ${fmt(d.hrv)} ms` : ''}` : '—';
+    const x = d.sessions[0];
+    $('v-song').textContent = x ? x.name : '—';
+    $('v-song-artist').textContent = x ? `${x.label} · ${x.minutes} min${x.hr ? ` · ${x.hr} lpm` : ''}` : '';
+  } else if (active === 'hevy') {
     $('k-minutes').textContent = 'Volumen (kg)';
     $('k-plays').textContent = 'Entrenos';
     $('k-artist').textContent = 'Ejercicio top';
@@ -943,13 +1051,24 @@ function fillHud(d) {
 }
 
 function setTabLabels() {
-  const names = active === 'hevy' ? { songs: 'Ejercicios', artists: 'Entrenos', history: 'Historial' } : { songs: 'Canciones', artists: 'Artistas', history: 'Historial' };
+  const names = active === 'hevy' ? { songs: 'Ejercicios', artists: 'Entrenos', history: 'Historial' }
+    : active === 'health' ? { songs: 'Sueño', artists: 'Ejercicios', history: 'Historial' }
+    : { songs: 'Canciones', artists: 'Artistas', history: 'Historial' };
   document.querySelectorAll('.tabs button').forEach((b) => { b.textContent = names[b.dataset.tab]; });
 }
 
 // Alerta: si Hevy lleva más de 36 h sin subir datos, ofrecer el atajo del iPhone
 function updateAlert() {
   const box = $('alert');
+  if (mode === 'planet' && active === 'health') { // la pulsera lleva más de 2 días sin sincronizar
+    const ls = dsets.health && dsets.health.lastSync;
+    const days = ls ? Math.floor((Date.parse(`${dsets.health.today}T00:00:00Z`) - Date.parse(`${ls}T00:00:00Z`)) / 86400000) : Infinity;
+    box.hidden = days <= 2;
+    $('alert-btn').hidden = true;
+    if (days > 2) $('alert-text').textContent = ls ? `La Charge 6 no sincroniza desde el ${ls.slice(8)}/${ls.slice(5, 7)} · abre la app de Fitbit` : 'Sin datos de la pulsera todavía';
+    return;
+  }
+  $('alert-btn').hidden = false;
   const h = dsets.hevy ? (Date.now() - Date.parse(dsets.hevy.uploadedAt)) / 3600000 : Infinity;
   const show = mode === 'planet' && active === 'hevy' && h > 36;
   box.hidden = !show;
@@ -962,8 +1081,8 @@ function updateAlert() {
 function setCredit() {
   const c = $('credit');
   c.replaceChildren();
-  const a = el('a', null, active === 'hevy' ? 'Hevy' : 'Spotify');
-  a.href = active === 'hevy' ? 'https://www.hevyapp.com' : 'https://open.spotify.com';
+  const a = el('a', null, { hevy: 'Hevy', health: 'Google Health (Fitbit)', spotify: 'Spotify' }[active]);
+  a.href = { hevy: 'https://www.hevyapp.com', health: 'https://www.fitbit.com', spotify: 'https://open.spotify.com' }[active];
   a.target = '_blank';
   a.rel = 'noopener';
   let extra = '';
@@ -980,7 +1099,7 @@ function enterPlanet(key) {
     active = key;
     data = dsets[key];
     selected = null;
-    tab = key === 'hevy' ? 'artists' : 'songs'; // Hevy abre en Entrenos (la comparación con la última vez)
+    tab = key === 'hevy' ? 'artists' : 'songs'; // Hevy abre en Entrenos; Health en Sueño
     setTabLabels();
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     setGran(gran);
@@ -1122,7 +1241,7 @@ function pick(clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects(mode === 'system' ? [planet, hevyPlanet] : interactive, false)[0];
+  const hit = raycaster.intersectObjects(mode === 'system' ? [planet, hevyPlanet, bhHit] : interactive, false)[0];
   return hit ? hit.object : null;
 }
 
@@ -1130,11 +1249,13 @@ function showTip(obj, x, y) {
   tip.replaceChildren();
   const u = obj.userData;
   if (u.kind === 'planet') {
-    tip.append(el('b', null, `Planeta ${PLANETS[u.planet].name}`), el('span', null, 'toca para entrar'));
+    tip.append(el('b', null, u.planet === 'health' ? 'Estación Health' : `Planeta ${PLANETS[u.planet].name}`), el('span', null, u.planet === 'health' ? 'sueño, pulso y pasos · toca para entrar' : 'toca para entrar'));
   } else if (u.kind === 'artist') {
-    tip.append(el('b', null, u.name), el('span', null, active === 'hevy' ? `${plural(u.plays, 'serie', 'series')} en este periodo` : `${plural(u.plays, 'reproducción', 'reproducciones')} en este periodo`));
+    const per = active === 'hevy' ? plural(u.plays, 'serie', 'series') : active === 'health' ? plural(u.plays, 'sesión', 'sesiones') : plural(u.plays, 'reproducción', 'reproducciones');
+    tip.append(el('b', null, u.name), el('span', null, `${per} en este periodo`));
   } else {
-    tip.append(el('b', null, u.label), el('span', null, u.unit === 'kg' ? kg(u.minutes) : `${u.minutes} min`));
+    const v = u.unit === 'kg' ? kg(u.minutes) : u.unit === 'pasos' ? `${num(u.minutes)} pasos${gran === 'year' ? ' al día' : ''}` : `${u.minutes} min`;
+    tip.append(el('b', null, u.label), el('span', null, v));
   }
   tip.style.left = `${x}px`;
   tip.style.top = `${y}px`;
@@ -1236,7 +1357,7 @@ function setMode(next) {
   $('brand-sub').textContent = next === 'system' ? 'SISTEMA ALVARO' : P().sub;
   const hint = $('hint');
   hint.classList.remove('gone');
-  hint.textContent = next === 'system' ? 'Toca un planeta para entrar' : 'Arrastra para girar · toca una luna o una barra';
+  hint.textContent = next === 'system' ? 'Toca un planeta o el agujero negro para entrar' : 'Arrastra para girar · toca una luna o una barra';
   if (next === 'system' && selected) selectArtist(null);
   updateAlert();
 }
@@ -1275,11 +1396,13 @@ function frame() {
   hevyAtmo.rotation.y = hevyPlanet.rotation.y;
   diskMat.uniforms.uTime.value = t * MOTION;
   lensMat.uniforms.uTime.value = t * MOTION;
-  system.getWorldQuaternion(_q).invert();
+  // En la vista Health el agujero negro gira con el dedo; fuera de ella vuelve a su lugar
+  if (mode === 'system' || active !== 'health') bhGroup.quaternion.slerp(IDQ, MOTION ? 0.05 : 1);
+  bhGroup.getWorldQuaternion(_q).invert();
   lens.quaternion.copy(_q).multiply(camera.quaternion); // la lente siempre de frente
   _ax.copy(camera.position).applyQuaternion(_q);
   diskMat.uniforms.uCam.value = Math.atan2(_ax.z, _ax.x);
-  [planetLabel, hevyLabel].forEach((l) => { l.visible = mode === 'system'; });
+  [planetLabel, hevyLabel, healthLabel].forEach((l) => { l.visible = mode === 'system'; });
   sunLabel.material.opacity += ((mode === 'system' ? 1 : 0.25) - sunLabel.material.opacity) * 0.08;
   planet.rotation.y += dt * 0.07 * MOTION;
   bars.forEach((b) => { b.visible = mode === 'planet'; });
@@ -1302,7 +1425,8 @@ function frame() {
     want.set(mouse.x * 2 * MOTION, d * 0.42 - mouse.y * 2 * MOTION, d);
     wantLook.set(0, 0, 0);
   } else {
-    want.set(planetPos.x + mouse.x * 0.7 * MOTION, planetPos.y + 1.4 - mouse.y * 0.5 * MOTION, planetPos.z + baseZ);
+    const c = P().cam || 1; // Health se ve desde más lejos y un poco desde arriba
+    want.set(planetPos.x + mouse.x * 0.7 * c * MOTION, planetPos.y + 1.4 + (c - 1) * baseZ * 0.4 - mouse.y * 0.5 * c * MOTION, planetPos.z + baseZ * c);
     wantLook.copy(planetPos);
   }
   const k = MOTION ? 0.06 : 1;
@@ -1313,7 +1437,7 @@ function frame() {
   // El otro planeta se oculta si la cámara pasa cerca de él (si no, tapa la pantalla)
   [['spotify', orbitPivot, root], ['hevy', hevyPivot, hevyRoot]].forEach(([key, pivot, node]) => {
     node.getWorldPosition(_pp);
-    pivot.visible = !(mode === 'planet' && key !== active && camera.position.distanceTo(_pp) < 38);
+    pivot.visible = !(mode === 'planet' && key !== active && camera.position.distanceTo(_pp) < (active === 'health' ? 14 : 38));
   });
 
   moons.forEach((m) => {
@@ -1564,6 +1688,23 @@ function rocketFacts() {
     const hw = hv.periods.week.find((w) => sw && w.key === sw.key);
     if (sw && hw && hw.workouts) out.push({ from: 'spotify', to: 'hevy', text: `Cross-check: ${hw.workouts} workouts and ${fmtK(sw.minutes)} min of music this week. That's ${fmtK(sw.minutes / hw.workouts)} minutes of soundtrack per workout. 🎶💪` });
   }
+  const he = dsets.health;
+  if (he && he.periods) {
+    const to = Math.random() < 0.5 ? 'spotify' : 'hevy';
+    // Última semana con al menos 3 noches medidas (si la pulsera no se usó, no inventamos)
+    const wk = he.periods.week.slice().reverse().find((w) => w.sleepNights >= 3);
+    if (wk) out.push({ from: 'health', to, text: `Week of ${wk.label.split(' –')[0]}: ${Math.floor(wk.sleepAvg / 60)}h ${pad2(wk.sleepAvg % 60)}m of sleep per night, lights out around ${wk.bedAvg}. ${wk.sleepAvg < 420 ? 'Mission control prescribes more pillow time. 😴' : 'A well-rested astronaut. 🌙'}` });
+    const runs = he.exercises.filter((x) => x.km && /RUN/.test(x.type));
+    const best = runs.reduce((b, x) => (!b || x.km > b.km ? x : b), null);
+    if (best && best.km >= 5) out.push({ from: 'health', to, text: `Longest run on record: ${fmt(best.km)} km in ${Math.floor(best.minutes / 60)}h ${pad2(best.minutes % 60)}m, heart at ${best.hr} bpm. Even Gargantua felt that one. 🏃` });
+    const ms = he.periods.month.filter((m) => m.rhr);
+    if (ms.length >= 3) {
+      const a = ms[0], z = ms[ms.length - 1];
+      if (a.rhr !== z.rhr) out.push({ from: 'health', to, text: `Resting heart rate: ${a.rhr} bpm in ${a.label.split(' ')[0]} → ${z.rhr} bpm in ${z.label.split(' ')[0]}. ${z.rhr < a.rhr ? 'The engine is getting more efficient. 💓' : 'Engine running a bit hotter lately. Rest days count too.'}` });
+    }
+    const gym = hevyWorkouts().map((w) => fitbitFor(w).find((x) => x.type === 'STRENGTH_TRAINING' && x.hr)).filter(Boolean);
+    if (gym.length >= 3) out.push({ from: 'health', to: 'hevy', text: `Constellation: across ${gym.length} Hevy workouts your heart averaged ${Math.round(gym.reduce((t, x) => t + x.hr, 0) / gym.length)} bpm and burned ${fmtK(gym.reduce((t, x) => t + x.kcal, 0))} kcal. ✨` });
+  }
   return out;
 }
 
@@ -1580,7 +1721,7 @@ function screenOf(obj) {
   const r = canvas.getBoundingClientRect();
   return { x: r.left + ((_wp.x + 1) / 2) * r.width, y: r.top + ((1 - _wp.y) / 2) * r.height, behind: _wp.z > 1 };
 }
-const ROOT_OF = { spotify: root, hevy: hevyRoot };
+const ROOT_OF = { spotify: root, hevy: hevyRoot, health: bhGroup };
 
 function launch() {
   const facts = rocketFacts();
@@ -1652,9 +1793,10 @@ requestAnimationFrame(rocketLoop);
 async function boot() {
   const status = $('status');
   const load = async (f) => { try { const r = await fetch(`./data/${f}.json`, { cache: 'no-cache' }); return r.ok ? r.json() : null; } catch (e) { return null; } };
-  const [sp, hv] = await Promise.all([load('spotify'), load('hevy')]);
+  const [sp, hv, he] = await Promise.all([load('spotify'), load('hevy'), load('health')]);
   if (sp) dsets.spotify = sp;
   if (hv) dsets.hevy = hv;
+  if (he && he.days && he.days.length) dsets.health = he;
   if (!sp && !hv) {
     status.textContent = 'Sin señal: no pude cargar los datos';
     status.hidden = false;
